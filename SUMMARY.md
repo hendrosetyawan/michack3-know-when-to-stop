@@ -74,8 +74,8 @@ correlation between bound and error was 0.19 (v1, p = 0.07) and 0.28 (v2, p = 0.
 
 ## Limits and honesty
 
-v1 was frozen before any held-out result and is reported unchanged; it does not beat
-the training mean. v2 and early abstention were designed after seeing v1's held-out
+v1 was frozen before any held-out result and is reported unchanged; it is barely
+better than the training mean (13.8 vs 14.3 pp). v2 and early abstention were designed after seeing v1's held-out
 errors and images. No held-out label enters their training or calibration, but they
 need a new specimen to confirm. An early idea, that BSE contrast changes sign between
 specimens, was tested and is false: carbide is darker than the matrix in BSE in all 12

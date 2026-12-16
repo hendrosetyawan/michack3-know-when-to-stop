@@ -133,5 +133,8 @@ The code expects the starter clone in `starter/` next to `solution/`.
 
 Data: HCCI SEM dataset v1, Zenodo record 21931379 (Bachmann, Stiefel, Müller,
 Mücklich), CC BY 4.0, via the starter's 48-image subset and central 1024 × 1024 crop.
-No data is stored in this repository. Starter code: DL4EM/michack3-reliable-sem (MIT),
-used unmodified as a dependency.
+No image or label files are stored in this repository; the example figures show
+crops of the dataset images under the same licence. Starter code:
+DL4EM/michack3-reliable-sem (MIT), used unmodified as a dependency.
+
+Code in this repository: MIT licence, see `LICENSE`.

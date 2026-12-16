@@ -6,8 +6,10 @@ attaches an error bound, and decides whether to **accept**, **request another vi
 (BSE high dwell, SE low dwell, SE high dwell) or **abstain**. Evaluation uses the
 starter's three specimen-held-out folds and its label-free observation replay.
 
-Only the starter's 48-image subset is used (12 regions × 4 views, Helios NanoLab,
-10 kV). No other images from the full dataset were added.
+v1 and v2 use only the starter's 48-image subset (12 regions × 4 views, Helios NanoLab,
+10 kV). A later check, v3, also trains on the rest of the full dataset; it is reported
+separately below and does not change the starter-only results. The images it adds are
+listed in `solution/results_v3/extras_index.json`.
 
 ## Two methods, reported in the order they were built
 
@@ -78,6 +80,54 @@ Bound check over all 96 held-out (region, view set) measurements:
    (39–49 pp at errors of 0.5–13 pp), so good measurements there are abstained on.
 6. **The embedding novelty score did not help** (Spearman with error 0.07).
 
+## Follow-up checks on a GPU (post-hoc): seeds, the full dataset, an ensemble
+
+Run after everything above, with the plan written down first (`solution/V3_PLAN.md`).
+Each variant was run with five seeds; every seed retrains the calibration models and the
+final model. One v3 seed took about 16 min alone on an RTX 6000; the five v2 seeds
+shared one A100 for 32 min.
+
+- **v2, 5 seeds:** v2 exactly as above; only the random seed changes.
+- **v3:** v2 unchanged, but every model trains on all labelled SE/BSE images of its two
+  training specimens in the full HCCI dataset. Those are 137 acquisition groups from four
+  microscopes (Helios NanoLab, Helios G4 PFIB, Zeiss Gemini, VEGA3), at 5, 10 and 20 kV, as
+  full frames. Every image of the held-out specimen is excluded, from every microscope.
+  The calibration targets, the novelty references and the test regions stay on the
+  starter crops.
+- **Ensemble:** the mean of the five seeds' fractions. The bound adds the seeds'
+  disagreement (SD) as a fourth signal and is fitted on training rows only.
+
+| MAE (pp), mean ± SD over 5 seeds | v2, 5 seeds | v3, 5 seeds | v2 ensemble | v3 ensemble |
+|---|---:|---:|---:|---:|
+| BSE low only | 25.8 ± 12.1 | 29.6 ± 3.6 | 21.0 | 29.4 |
+| BSE low + SE low | 8.1 ± 1.3 | 9.1 ± 2.1 | 7.0 | 8.7 |
+| All four views | 6.3 ± 1.8 | 9.2 ± 1.7 | 5.8 | 8.4 |
+| Stop rule at 5 pp: coverage | 0 in every run | 0 in every run | 0.08 (1 region, wrong) | 0 |
+| Stop rule at 10 pp: coverage (MAE) | 0.18 ± 0.20 (5.8) | 0.08 ± 0.12 (14.4) | 0.50 (5.9) | 0 |
+| Within bound (nominal 80 %) | 83 ± 3 % | 80 ± 5 % | 85 % | 80 % |
+| Spearman bound vs error | 0.19 ± 0.13 | 0.38 ± 0.07 | 0.47 | 0.49 |
+
+1. **The full dataset does not help.** It turned out to hold no new regions. Every
+   acquisition of a region, on every microscope and at every voltage, is registered onto
+   the same frame as the starter's Helios NanoLab images and shares one mask. So v3 adds
+   microscopes, voltages and the area around the starter's central crop, but each fold
+   still learns from the same 8 regions of 2 specimens. v3 is less accurate with all four
+   views (9.2 vs 6.3 pp). Its bound ranks errors better (0.38 vs 0.19) but is so wide that
+   v3 rarely accepts anything. v2's errors come from differences between specimens, not
+   from a lack of imaging conditions.
+2. **v2's conclusions hold, but its single-run numbers depend on the seed.** All 10 runs
+   abstain on every region at 5 pp. The fixed-view errors move with the seed: BSE low
+   only 14–43 pp, BSE low + SE low 6.7–10.1 pp, all four views 3.4–8.3 pp. The run
+   reported above (10.4 and 10.3 pp, on an M1) sits at the high end. Seed 0 on CUDA does
+   not reproduce it exactly, because GPU arithmetic differs.
+3. **Seed disagreement is the most useful warning signal found.** Across the 96
+   held-out v2 measurements, the SD of the five seeds' fractions has a Spearman
+   correlation of 0.52 with the error. For v3 it is only 0.09. The v2 ensemble's stop rule at 10 pp accepts
+   6 of 12 regions (MAE 5.9 pp), where a single seed accepts 18 % on average. It is not
+   safe yet. Two of the six accepted regions miss 10 pp: AsCast_Overview_Nital by 13.3 pp
+   and AsCast_Overview_Vilella by 10.8 pp. At 5 pp the only region it accepts is
+   AsCast_Overview_Nital, which is a wrong stop.
+
 ## Honesty notes
 
 - v1 is the pre-registered method; its result is negative and is reported unchanged.
@@ -94,6 +144,11 @@ Bound check over all 96 held-out (region, view set) measurements:
 - The reference masks are approximate. Cost is the starter's dwell × pixels proxy, not
   instrument time or dose.
 - v2 IoU is computed at half resolution, so it is not comparable with v1 IoU.
+- The follow-up checks (seeds, v3, ensemble) are post-hoc too. One change was made to
+  the v3 plan before any v3 result existed. The first data preparation rescaled the
+  other microscopes' images by their metadata pixel size; that was removed once the
+  frames turned out to be registered. A v3 job started on the first data was cancelled
+  before it produced results (see the amendment in `V3_PLAN.md`).
 
 ## Reproduce
 
@@ -117,6 +172,22 @@ python make_figures.py results_v2   # figures for v2
 
 The code expects the starter clone in `starter/` next to `solution/`.
 
+Follow-up checks (GPU recommended; the full archive is 4.3 GB):
+
+```bash
+cd solution
+curl -L -o HCCI.zip "https://zenodo.org/api/records/21931379/files/HCCI%20Dataset%20.zip/content"
+python prepare_full.py HCCI.zip extras            # 137 extra regions, checks registration
+for s in 0 1 2 3 4; do
+  python evaluate_v3.py --variant v2 --seed $s --out results_v3/runs/v2_s$s
+  python evaluate_v3.py --variant v3 --seed $s --extras extras --out results_v3/runs/v3_s$s
+done
+python aggregate_v3.py results_v3/runs results_v3  # seed mean ± SD and the ensembles
+```
+
+`solution/hprc/` has the Slurm scripts used on a GPU cluster. Set the account and the
+Python environment in them before use.
+
 ## Files
 
 | File | Purpose |
@@ -127,12 +198,19 @@ The code expects the starter clone in `starter/` next to `solution/`.
 | `solution/evaluate_v2.py` | v2 evaluation (same protocol and outputs) |
 | `solution/stop_rules_v2.py` | post-hoc early-abstention and one-standard-error rules |
 | `solution/make_figures.py` | error–cost, error–coverage, bound–error and example figures |
+| `solution/V3_PLAN.md` | plan for the follow-up checks, written before the runs |
+| `solution/prepare_full.py` | full HCCI archive → extra training regions for v3 |
+| `solution/evaluate_v3.py` | one seed of v2 or v3 (same protocol and outputs as v2) |
+| `solution/aggregate_v3.py` | seed mean ± SD, ensembles, per-region table |
+| `solution/hprc/` | Slurm job scripts for the follow-up checks |
 | `solution/results*/` | `summary.json`, `roi_results.csv`, per-view-set tables, figures |
+| `solution/results_v3/` | `table_v3.md`, `summary_v3.json`, `per_region_v2_v3.csv`, one folder and log per seed run |
 
 ## Data and licences
 
 Data: HCCI SEM dataset v1, Zenodo record 21931379 (Bachmann, Stiefel, Müller,
-Mücklich), CC BY 4.0, via the starter's 48-image subset and central 1024 × 1024 crop.
+Mücklich), CC BY 4.0, via the starter's 48-image subset and central 1024 × 1024 crop;
+the v3 check also reads the other images of the original archive.
 No image or label files are stored in this repository; the example figures show
 crops of the dataset images under the same licence. Starter code:
 DL4EM/michack3-reliable-sem (MIT), used unmodified as a dependency.

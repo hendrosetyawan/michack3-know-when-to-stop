@@ -1,6 +1,6 @@
 # Know when to stop: a calibrated stop rule for carbide area fraction
 
-*Microscopy Hackathon 3, challenge 3.19. Starter 48-image subset only, three specimen-held-out folds.*
+*Microscopy Hackathon 3, challenge 3.19. Starter 48-image subset, three specimen-held-out folds; one follow-up check also uses the full dataset.*
 
 ## Question
 
@@ -71,6 +71,11 @@ correlation between bound and error was 0.19 (v1, p = 0.07) and 0.28 (v2, p = 0.
    added (5–9 pp). With all views, bounds there are too wide (39–49 pp at 0.5–13 pp
    error), so good measurements were rejected. The novelty score did not track error
    (Spearman 0.07).
+6. **Follow-up (post-hoc, 5 seeds each, GPU).** All runs still abstain at 5 pp; v2's
+   error varies by seed (all views 6.3 ± 1.8 pp). The full dataset (v3) did not help
+   (9.2 ± 1.7 pp): its other images are the same 12 regions on other microscopes. Seed
+   disagreement is the best warning signal (Spearman 0.52): a 5-seed ensemble accepts 6
+   of 12 regions at 10 pp (MAE 5.9 pp), but 2 of the 6 miss 10 pp.
 
 ## Limits and honesty
 
@@ -81,5 +86,5 @@ need a new specimen to confirm. An early idea, that BSE contrast changes sign be
 specimens, was tested and is false: carbide is darker than the matrix in BSE in all 12
 regions. Three specimens and 12 regions is a small sample (one region moves coverage
 by 0.08), the masks are approximate, and cost is the starter's dwell × pixels proxy.
-Data: HCCI SEM dataset, Zenodo 21931379, CC BY 4.0. Code and per-region results: see
-the repository README.
+Data: HCCI SEM dataset (Zenodo 21931379, CC BY 4.0); code and per-region results are
+in the repository.

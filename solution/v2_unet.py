@@ -206,6 +206,39 @@ def predict(model, x):
     return np.mean(probs, 0), np.array(fracs), emb
 
 
+BN_ADAPT = ()  # v8 (V8_PLAN.md): prior weights for test-time BatchNorm adaptation; () = off
+
+
+class bn_adapted:
+    """v8: inside the block every BatchNorm2d normalises with
+    (prior * running + image) / (prior + 1) mean and variance of its own input (prior 0 =
+    the image's statistics; Schneider et al. 2020). Running statistics are restored on exit."""
+
+    def __init__(self, model, prior):
+        self.mods = [m for m in model.modules() if isinstance(m, nn.BatchNorm2d)]
+        self.prior = float(prior)
+
+    def __enter__(self):
+        self.saved = {id(m): (m.running_mean.clone(), m.running_var.clone()) for m in self.mods}
+        self.hooks = [m.register_forward_pre_hook(self._pre) for m in self.mods]
+        return self
+
+    def _pre(self, m, inp):
+        x = inp[0].float()
+        rm, rv = self.saved[id(m)]
+        k = self.prior
+        m.running_mean.copy_((k * rm + x.mean((0, 2, 3))) / (k + 1))
+        m.running_var.copy_((k * rv + x.var((0, 2, 3), unbiased=False)) / (k + 1))
+
+    def __exit__(self, *exc):
+        for h in self.hooks:
+            h.remove()
+        for m in self.mods:
+            rm, rv = self.saved[id(m)]
+            m.running_mean.copy_(rm)
+            m.running_var.copy_(rv)
+
+
 # ------------------------------------------------------------ measurement ----
 
 
@@ -218,6 +251,7 @@ class Meas:
     band: float
     spread: float
     nov: float
+    alt: dict = field(default_factory=dict)  # v8: adapted fractions, {"fraction_bn<prior>": f}
 
 
 @torch.no_grad()
@@ -248,28 +282,34 @@ class NoveltyRef:
 class SetMeasurer:
     """Measures view sets of one region; caches each set's prediction (image-only)."""
 
-    def __init__(self, model, novref, views: dict, rows=slice(None)):
+    def __init__(self, model, novref, views: dict, rows=slice(None), alt=False):
         self.model, self.novref, self.views, self.rows = model, novref, views, rows
         self.cache = {}
+        self.alt = alt and bool(BN_ADAPT)  # v8: also record BatchNorm-adapted fractions
 
     def _pred(self, vs):
         if vs not in self.cache:
             x = make_input({v: self.views[v] for v in vs}, self.rows)
             p, fr, _ = predict(self.model, x)
-            self.cache[vs] = (p, fr, embed(self.model, x))
+            alts = {}
+            if self.alt:
+                for k in BN_ADAPT:
+                    with bn_adapted(self.model, k):
+                        alts[f"fraction_bn{k:g}"] = float((predict(self.model, x)[0] > 0.5).mean())
+            self.cache[vs] = (p, fr, embed(self.model, x), alts)
         return self.cache[vs]
 
     def __call__(self, vs) -> Meas:
         vs = canon(vs)
         assert all(v in self.views for v in vs)
-        p, fr, emb = self._pred(vs)
+        p, fr, emb, alts = self._pred(vs)
         mask = p > 0.5
         subs = [canon(c) for k in range(len(vs)) for c in itertools.combinations(vs, k + 1)
                 if START in c]
         fracs = [float((self._pred(s)[0] > 0.5).mean()) for s in subs]
         spread = float(np.ptp(fracs)) if len(fracs) > 1 else 0.0
         return Meas(vs, float(mask.mean()), mask, float(fr.std()),
-                    float(((p > 0.2) & (p < 0.8)).mean()), spread, self.novref(vs, emb))
+                    float(((p > 0.2) & (p < 0.8)).mean()), spread, self.novref(vs, emb), alts)
 
 
 def unc(m):

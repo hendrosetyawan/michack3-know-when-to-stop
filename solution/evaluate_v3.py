@@ -157,7 +157,7 @@ def measure_extras(model, nref, groups, folder, crops, log):
                                   ("full", (slice(y0, y0 + H32), slice(x0, x0 + W32)))):
             vw = {v: a[ys, xs] for v, a in views.items()}
             ref = float(lab[ys, xs].mean())
-            sm = V2.SetMeasurer(model, nref, vw)
+            sm = V2.SetMeasurer(model, nref, vw, alt=variant == "crop")
             for vs in view_sets():
                 if not all(v in vw for v in vs):
                     continue
@@ -166,7 +166,7 @@ def measure_extras(model, nref, groups, folder, crops, log):
                                  specimen=g["specimen"], roi=roi, variant=variant,
                                  views=label_set(vs), fraction=m.fraction, ref=ref,
                                  error_pp=100 * abs(m.fraction - ref),
-                                 shape=f"{vw[START].shape[0]}x{vw[START].shape[1]}"))
+                                 shape=f"{vw[START].shape[0]}x{vw[START].shape[1]}", **m.alt))
         log(f"  extras {g['region']}: crop BL err "
             f"{next(r['error_pp'] for r in rows if r['group'] == g['region'] and r['variant'] == 'crop' and r['views'] == START):.1f} pp")
     return rows
@@ -207,13 +207,13 @@ def calibrate(train_regions, Vh, L, data, seed, iters, log):
         nref = V2.NoveltyRef(model, V2.all_sets_inputs([Vh[r["roi"]] for r in fit]))
         for r in val:
             truth = float(L[r["roi"]].mean())
-            sm = V2.SetMeasurer(model, nref, Vh[r["roi"]])
+            sm = V2.SetMeasurer(model, nref, Vh[r["roi"]], alt=True)
             for vs in view_sets():
                 m = sm(vs)
                 rows.append(dict(kind="cross_specimen", roi=r["roi"], views=vs,
                                  fraction=m.fraction, truth=truth,
                                  err=abs(m.fraction - truth), nov=m.nov, tta=m.tta,
-                                 band=m.band, spread=m.spread))
+                                 band=m.band, spread=m.spread, **m.alt))
         del model
     items, skipped = data.items(train_regions, L, half=True)
     log(f"  calib spatial hold-out: top halves ({len(items)} regions, {skipped} too small)"
@@ -280,9 +280,15 @@ def main():
                    help="v6 rerun: log, instead of stopping on, a disagreement between the live "
                         "v2 stop-rule replay and its table replay (GPU nondeterminism at the "
                         "bound); the per-view-set tables are unaffected")
+    p.add_argument("--bn-adapt", default="",
+                   help="v8 (V8_PLAN.md): comma-separated BatchNorm prior weights; also record "
+                        "test-time adapted fractions (fraction_bn<prior>) from the same model")
     a = p.parse_args()
     assert (a.arch != "scratch") == bool(a.weights), "--weights goes with a pretrained --arch"
     CFG.update(arch=a.arch, weights=a.weights, shift=a.shift, frac_w=a.frac_w)
+    V2.BN_ADAPT = tuple(float(k) for k in a.bn_adapt.split(",")) if a.bn_adapt else ()
+    if V2.BN_ADAPT:
+        CFG.update(bn_adapt=list(V2.BN_ADAPT))
     OUT = a.out
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "masks").mkdir(exist_ok=True)
@@ -321,14 +327,14 @@ def main():
                              "bound_pp": 100 * cal.q * V2.raw(
                                  cal.b, x["nov"], x["tta"] + x["band"] + x["spread"])})
         for r in test:
-            sm = V2.SetMeasurer(model, nref, Vh[r["roi"]])
+            sm = V2.SetMeasurer(model, nref, Vh[r["roi"]], alt=True)
             t, masks = {}, {}
             for vs in view_sets():
                 m = sm(vs)
                 masks[vs] = m.mask
                 t[vs] = dict(views=vs, fraction=m.fraction, bound_pp=cal.bound_pp(m),
                              nov=m.nov, tta=m.tta, band=m.band, spread=m.spread,
-                             cost=sum(cost_of(r, v) for v in vs))
+                             cost=sum(cost_of(r, v) for v in vs), **m.alt)
             m, bound, acc, replay, trace = V2.run_policy(r, ds.image, model, nref, cal,
                                                          TOLERANCE)
             sim, sacc = simulate(t, cal.order, TOLERANCE)
@@ -441,7 +447,8 @@ def main():
     write("heldout_viewset_table.csv", [
         dict(roi=roi, specimen=info["held"], views=label_set(vs),
              **{k: row[k] for k in ("fraction", "ref", "error_pp", "bound_pp", "nov",
-                                    "tta", "band", "spread", "iou", "cost")})
+                                    "tta", "band", "spread", "iou", "cost")},
+             **{k: v for k, v in row.items() if k.startswith("fraction_bn")})
         for roi, info in tables.items() for vs, row in info["table"].items()])
     (OUT / "summary.json").write_text(json.dumps(
         dict(tolerance_pp=TOLERANCE, config=dict(variant=a.variant, seed=a.seed,

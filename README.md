@@ -8,22 +8,30 @@ starter's three specimen-held-out folds and its label-free observation replay.
 
 All methods are trained and tested on the starter's 48-image subset (12 regions × 4
 views, Helios NanoLab, 10 kV), except the v3 check, which also trains on the rest of the
-full dataset (listed in `solution/results_v3/extras_index.json`).
+full dataset (listed in `solution/results_v3/extras_index.json`). The frozen-model tests
+also measure the held-out specimen's images from other microscopes, which no model
+trains on.
 
-## Recommended method (v4) and headline result
+## Recommended method (v5) and headline result
 
-**Measurement.** A U-Net whose ResNet-50 encoder was pretrained on 110k microscopy
-images (MicroNet; Stuckner et al., npj Comput Mater 2022; weights MIT licence), taking
-all acquired views plus "acquired" flags, trained with random view dropout, intensity
-augmentation, random convolutions (RandConv) and random rescaling. Five seeds; the
-estimate is their mean and their disagreement u is the uncertainty signal.
-**Decision.** A specimen-aware error model, e = specimen bias + s·u·noise, fitted only on
-training specimens (a model trained on one training specimen measuring the other), gives
-P(|error| ≤ tolerance) on a new specimen. An exact dynamic program over the 8 view
-subsets decides to accept (P ≥ 0.8), buy the next view (cost-weighted), or abstain.
-**Selection.** Arm C was chosen among three pretrained variants and v2 by a rule fixed
-before any v4 run (`solution/V4_PLAN.md`): lowest cross-specimen error on training rows.
-All of this is post-hoc (see "Honesty notes"); v1 is the pre-registered method.
+**Measurement.** 25 U-Nets used as one ensemble: five arms × five seeds. Three arms use a
+ResNet-50 encoder pretrained on 110k microscopy images (MicroNet; Stuckner et al., npj
+Comput Mater 2022), with and without random convolutions and rescaling and with and
+without an area-fraction loss term. The fifth uses a self-supervised vision transformer
+(DINOv2 ViT-B/14; Oquab et al. 2024) as a stand-in for an SEM foundation model, whose
+weights are not public. Every model takes all acquired views plus "acquired" flags. The
+estimate is the mean of the 25 fractions and their spread u is the uncertainty.
+**Decision.** Unchanged from v4: a specimen-aware error model, e = specimen bias +
+s·u·noise, fitted only on training specimens (a model trained on one training specimen
+measuring the other), gives P(|error| ≤ tolerance) on a new specimen; an exact dynamic
+program over the 8 view subsets accepts (P ≥ 0.8), buys the next view when it is worth
+its cost, or abstains.
+**How it was chosen (post-hoc).** v5's plan (`solution/V5_PLAN.md`, committed before the
+runs) listed 9 candidates and a training-only rule that picks one per fold. That rule
+chose a different mix in each fold, and the mix did worse (below). The pool of all 25
+models needs no selection and was best on every test, so it is recommended. That choice
+was made after seeing the held-out results and needs a new specimen to confirm; v1 is the
+only pre-registered method.
 
 12 held-out regions (3 specimen-held-out folds), MAE in percentage points, cost per
 region in units of one low-dwell BSE image (dwell × pixels):
@@ -31,32 +39,53 @@ region in units of one low-dwell BSE image (dwell × pixels):
 | Policy | MAE (pp) | Accepted | Wrong stops | Cost |
 |---|---:|---:|---:|---:|
 | Starter: training mean / Otsu always high | 14.26 / 14.41 | 12 | – | 1× / 26× |
-| v4: BSE low only | 11.9 | 12 | – | 1× |
-| v4: SE low for a random 2 of 4 regions per fold (20 draws) | 9.3 (7.1–12.2) | 12 | – | 1.5× |
-| v4: SE low for the 2 of 4 regions the seeds disagree on most | 7.1 | 12 | – | 1.5× |
-| **v4: BSE low + SE low** | **5.7** | 12 | – | **2×** |
-| v4: all four views | 5.0 | 12 | – | 52× |
-| **v4 stop rule, tolerance 10 pp** | **1.0 (accepted)** | **5** | **0** | **1.6×** |
-| v4 stop rule, tolerance 7.5 pp | 0.9 (accepted) | 3 | 0 | 1.5× |
-| v4 stop rule, tolerance 5 pp | – (abstains on all) | 0 | 0 | 1× |
-| v2 stop rule as first submitted, 10 pp (for comparison) | 6.4 (accepted) | 2 | 1 over 5 pp | 44× |
+| v4 C (5 models): BSE low + SE low | 5.7 | 12 | – | 2× |
+| v4 C stop rule, 10 pp / 5 pp | 1.0 / – | 5 / 0 | 0 / 0 | 1.6× / 1× |
+| v5 pool: BSE low only | 8.6 | 12 | – | 1× |
+| v5 pool: SE low for a random 2 of 4 regions per fold (20 draws) | 7.0 (4.9–8.6) | 12 | – | 1.5× |
+| v5 pool: SE low for the 2 of 4 the models disagree on most | 4.4 | 12 | – | 1.4× |
+| **v5 pool: BSE low + SE low** | **4.3** | 12 | – | **2×** |
+| v5 pool: all four views | 6.2 | 12 | – | 52× |
+| **v5 stop rule, tolerance 10 pp** | **2.0 (accepted)** | **6** | **0** | **1.4×** |
+| v5 stop rule, tolerance 7.5 pp | 2.1 (accepted) | 4 | 0 | 1.4× |
+| **v5 stop rule, tolerance 5 pp** | **1.3 (accepted)** | **3** | **0** | **1.5×** |
+| v5 rule-selected mix (planned), 10 pp / 5 pp | 2.2 / 4.1 | 6 / 2 | 0 / 1 | 1.3× |
 
-- **Buy the cheap SE view, not high dwell.** SE low at 2× cost takes the error from 11.9
-  to 5.7 pp; the two high-dwell views (another 50×) only reach 5.0. Giving SE low to the
-  regions where the seeds disagree most beats random allocation at the same budget in
-  20 of 20 draws (2 of 4 regions per fold; 17 of 20 at 3 of 4).
-- **At 10 pp the rule accepts 5 of 12 regions with no wrong stop**, all on the two
-  heat-treated specimens, including v2's worst region (Q980_0h_WC_Detail_Vilella, v2
-  error 26 pp, now 2.3 pp). Every as-cast region is abstained on; with BSE low + SE low
-  their errors range from 0.6 to 29 pp (mean 12 pp).
-- **5 pp cannot be certified, and the model says why.** In two of the three folds the
-  fitted spread of the bias between specimens is 4.3–4.7 pp (posterior mean). With that
-  bias alone, even a perfectly repeatable measurement has less than an 80 % chance of
-  landing within 5 pp on a new specimen. In the third fold (as-cast held out, 2.0 pp)
-  the seeds disagree too much to accept. Seed disagreement tracks the error (Spearman
-  0.71 over 96 held-out measurements), but it cannot see a bias that all seeds share.
+The held-out specimen imaged by microscopes no model was trained on (125 acquisition
+groups; see "Frozen-v4 tests" and "v5"):
+
+| | v4 C | v5 rule-selected mix | **v5 pool** |
+|---|---:|---:|---:|
+| MAE, BSE low + SE low (pp) | 7.9 | 10.4 | **6.2** |
+| Stop rule at 10 pp: accepted / wrong | 47 / 11 | 47 / 16 | **46 / 0** |
+| Stop rule at 5 pp: accepted / wrong | 3 / 3 | 8 / 3 | **18 / 0** |
+
+![The stop rule on microscopes never seen in training](solution/results_v5/figures/instruments_v5.png)
+
+- **5 pp is certified on a new specimen for the first time.** At 5 pp the rule accepts 3
+  of 12 regions (errors 0.3, 0.5 and 3.1 pp) and 18 of 125 new-microscope acquisitions
+  (error of the accepted 1.6 pp), with no wrong stop. Every earlier version abstained on
+  all 12 at 5 pp or stopped wrongly.
+- **No wrong stop on the 12 regions at any tolerance or cost weight** (λ from 0 to 0.1).
+  On the 125 new-microscope acquisitions: none at 10 pp or 5 pp, one at 7.5 pp (of 29).
+- **The transformer is weak alone but makes the ensemble honest.** With BSE low alone it
+  is the least accurate arm (19.5 pp). Yet every 4-arm pool that contains it makes no
+  wrong stop on the new microscopes at 10 pp (43–47 accepted), while the one pool without
+  it makes 5 (of 55). A different encoder family fails differently, so its disagreement
+  exposes the errors that the ResNet models share and that seed spread cannot see.
+- **Buy the cheap SE view, skip high dwell.** SE low (2×) takes the error from 8.6 to 4.3
+  pp; the high-dwell views (another 50×) make it worse (6.2). Giving SE low to the half of
+  the regions the models disagree on most reaches 4.4 pp at 1.4×, better than all 20
+  random draws at the same budget.
+- **The etchant says when SE low pays** (exploratory). SE low improves Nital-etched
+  regions (2.7 pp on training rows, 8.3 pp held out) and hardly changes Vilella-etched
+  ones (0.1 and 0.3 pp).
+- **What still limits it.** The first as-cast region is accepted (AsCast_Detail_Vilella
+  at 10 pp, error 2.0 pp), but most as-cast and Q980_9h_AC regions are abstained on. In
+  the fold that holds out Q980_9h_AC, the fitted bias between specimens is still 5.8 pp.
+  Three specimens are too few to shrink it; more specimens, not more images, would.
 - `solution/decision_trace.ipynb` replays every decision step (views, estimate, u,
-  P(good), cost, action) from the saved results in about a minute on a CPU.
+  P(good), cost, action) for the pool from the saved results in about 15 s on a CPU.
 
 ## How we got here: v1 and v2, reported in the order they were built
 
@@ -212,6 +241,94 @@ and the v4 decision layer.
    exchangeable. The specimen-level conformal bound covers every held-out measurement
    but is too wide to act on.
 
+## Frozen-v4 tests: other microscopes and acquisition overhead
+
+Planned and committed before the runs (`solution/V4_INSTRUMENT_PLAN.md`); full write-up
+in `solution/results_v4/instruments/RESULTS.md`. The dataset has no fourth specimen, so
+the closest test of a new situation is the held-out specimen imaged by microscopes and
+voltages v4 never saw: 125 acquisition groups from a Helios G4 PFIB CXe, a Zeiss Gemini,
+a VEGA3 XMH and the Helios NanoLab at 5 and 20 kV, all registered to the same masks.
+
+| Held-out specimen on new microscopes (125 groups) | Arm C (recommended in v4) | Arm B |
+|---|---:|---:|
+| MAE: BSE low / + SE low / all four views (pp) | 21.8 / 7.9 / 6.6 | 12.6 / 9.8 / 8.9 |
+| Stop rule at 10 pp: accepted / wrong | 47 / 11 | 61 / 8 |
+| Share of accepted within 10 pp (criterion ≥ 80 %) | **77 %, fails** | **87 %, passes** |
+
+- Retrained with the same code and seeds, arm C reproduces v4 on the starter crops (BSE
+  low + SE low 5.4 pp; 5 of 12 accepted at 10 pp, none wrong).
+- The wrong stops on new microscopes come from one mechanism: with BSE low alone, all
+  five seeds agree on an all-or-nothing mask (about 99 % carbide on the Zeiss Gemini),
+  so their spread is at its floor and the rule trusts them. The v5 pool removes these
+  wrong stops (below); a plausibility guard added in v5 halves them for arm C.
+- **Real instrument time is not in the data** (PNG images; the metadata records dwell,
+  not frame time). Instead, adding 0–10 s of overhead per image to dwell × pixels never
+  causes a wrong stop, and up to 1 s per image no decision changes.
+
+## v5: new arms, combinations and a pooled ensemble (post-hoc)
+
+Planned in `solution/V5_PLAN.md` before any v5 run, with one amendment (the plausibility
+guard) committed after the frozen-v4 tests and before any v5 result. New arms, five
+seeds each, everything else as v4: **D** = C + an area-fraction loss term
+(w · |predicted − reference fraction| per training crop, w = 2); **E** = C with a DINOv2
+ViT-B/14 encoder (`solution/v5_models.py`; the SEM mixture-of-experts model of Ahmed et
+al., arXiv 2604.05960, has no public weights); **F** = B + the area-fraction term. B and C
+are the reruns from the frozen-v4 tests. Full table: `solution/results_v5/candidates_v5.md`.
+
+| Candidate | BSE low | + SE low | All four | Stop 10 pp: accepted / wrong | 5 pp | New microscopes, 10 pp |
+|---|---:|---:|---:|---|---|---|
+| B | 5.1 | 7.0 | 10.6 | 7 / 0 | 0 / 0 | 61 / 8 |
+| C | 12.8 | 5.4 | 5.0 | 5 / 0 | 0 / 0 | 47 / 11 |
+| D (C + fraction loss) | 11.8 | 8.2 | 5.4 | 5 / 0 | 2 / 1 | 38 / 11 |
+| E (transformer) | 19.5 | 4.5 | 5.8 | 1 / 0 | 0 / 0 | 29 / 8 |
+| F (B + fraction loss) | 5.7 | 6.8 | 13.2 | 7 / 0 | 2 / 0 | 55 / 8 |
+| pool(B, C) | 6.3 | 5.8 | 7.5 | 6 / 0 | 4 / 1 | 60 / 5 |
+| pool(D, F) | 5.5 | 6.5 | 8.5 | 5 / 0 | 2 / 0 | 46 / 3 |
+| switch (best arm per view set) | 11.5 | 7.8 | 5.9 | 7 / 0 | 2 / 0 | 58 / 8 |
+| rule-selected mix (F, D, pool of all per fold) | 8.9 | 7.9 | 11.3 | 6 / 0 | 2 / 1 | 47 / 16 |
+| **pool of all 25 models** | 8.6 | **4.3** | 6.2 | **6 / 0** | **3 / 0** | **46 / 0** |
+
+Held-out MAE in pp of each candidate's 5-model (or pooled) ensemble; stop rule with the
+v4 decision layer at λ = 0.01; last column: 125 new-microscope acquisition groups.
+
+1. **The planned rule picked badly.** Per fold it chose the candidate with the lowest
+   training error: F, D and the full pool. The area-fraction arms had the lowest training
+   error in two folds (F 2.8 pp, D 5.8 pp, against 6.4 and 7.2 for C), but that did not
+   carry over to the held-out specimen. With two training specimens per fold, the
+   training score is too noisy to choose among models. Averaging over all of them avoids
+   the choice.
+2. **The area-fraction term did not improve accuracy.** D against C: BSE low + SE low
+   8.2 vs 5.4 pp, IoU 0.60 vs 0.64; on the as-cast specimen 14.1 vs 9.6 pp. F against B:
+   6.8 vs 7.0 pp, IoU 0.77 vs 0.76, but all four views 13.2 vs 10.6 pp.
+3. **B for BSE low, C after SE low?** The switch picks each view set's arm from training
+   rows. It chose B for BSE low alone in only one fold, and it beats neither "always B"
+   (5.1 / 7.0 / 10.6) nor "always C" (12.8 / 5.4 / 5.0) on held-out data.
+4. **Disagreement between models flags errors that seed spread misses**, once the models
+   differ enough. pool(B, C) ranks errors slightly better than C (Spearman 0.66 vs 0.60)
+   but still makes a wrong stop at 5 pp and five on the new microscopes. Adding the
+   transformer removes them (exploratory, after the results): each 4-arm pool with E
+   makes 0 wrong stops at 10 pp on the new microscopes; the one without E makes 5.
+
+   | Pool | BSE low + SE low | 12 regions, 5 pp | New microscopes, 10 pp | 5 pp |
+   |---|---:|---|---|---|
+   | B, C, D, E | 3.8 | 3 / 0 | 45 / 0 | 18 / 0 |
+   | B, C, E, F | 3.9 | 4 / 0 | 47 / 0 | 19 / 0 |
+   | B, D, E, F | 4.1 | 3 / 0 | 45 / 0 | 15 / 0 |
+   | C, D, E, F | 3.8 | 3 / 0 | 43 / 0 | 18 / 0 |
+   | B, C, D, F (no transformer) | 5.9 | 2 / 0 | 55 / **5** | 17 / 0 |
+   | all five | 4.3 | 3 / 0 | 46 / 0 | 18 / 0 |
+
+5. **Planner against random targeting at the same cost.** The rule's final view sets
+   were dealt to the 12 regions at random, 2,000 times. For v4 C this makes at least one
+   wrong stop in 75 % of draws at 7.5 pp, and for the rule-selected mix in 66 % at 10 pp;
+   the planner makes none. For the pool, random targeting also makes none: there the
+   pooled uncertainty, not the targeting, keeps stops safe. The planner accepts slightly
+   more at 5 pp (3 vs 2.4 on average) and about the same at 10 pp (6 vs 6.3).
+6. **Plausibility guard (post-hoc, after the frozen-v4 tests).** Turning accepted
+   estimates below 2 % or above 98 % carbide into abstentions cuts arm C's wrong stops on
+   the new microscopes from 11 to 5 at 10 pp and the switch's from 8 to 5. The pool has
+   none to remove.
+
 ## Honesty notes
 
 - v1 is the pre-registered method; its result is negative and is reported unchanged.
@@ -238,6 +355,18 @@ and the v4 decision layer.
   whose held-out numbers were known, and two changes made then are listed in
   `V4_PLAN.md`. The decision rule replays from per-view-set tables and reads only the
   views already bought.
+- v5 is post-hoc. Its arms, candidates, per-fold selection rule and defaults were
+  committed before any v5 run, and the plausibility guard before any v5 result (after
+  the frozen-v4 tests). Before that commit, a code test of `combine_v5.py` printed v4-run
+  numbers for pool(B, C) and the switch (see the plan's disclosure). The recommended pool
+  is **not** what the planned rule picked: it was chosen after seeing every candidate's
+  held-out and new-microscope results, so the new-microscope test no longer counts as an
+  independent check of it. The leave-one-arm-out pools are exploratory.
+- The DINOv2 transformer stands in for an SEM foundation model (Ahmed et al. 2026) whose
+  weights are not public; its pretraining images are natural photographs, not SEM.
+- Real instrument time is not recorded in the dataset (PNG images; metadata gives
+  dwell). Costs use dwell × pixels; the overhead test shows the decisions are stable
+  up to 1 s per image.
 - The equal-budget random control in `summary.json` of v1–v3 shuffles all-four-view plans
   and is degenerate (all 20 seeds equal). `controls_v4.py` replaces it with partial-budget
   random upgrades.
@@ -292,9 +421,34 @@ python controls_v4.py results_v4/runs/v4C_s[0-4] --out results_v4/controls_v4C_e
 python table_v4.py
 ```
 
-`solution/hprc/` has the Slurm scripts used on a GPU cluster (`run_v4.slurm` runs all
-three arms as an array job). Set the account and the
-Python environment in them before use.
+Frozen-v4 tests and v5 (GPU; DINOv2 weights from dl.fbaipublicfiles.com, Apache-2.0).
+Each run trains as above and also measures the held-out specimen on the other
+microscopes (`--test-extras`, the `prepare_full.py` output):
+
+```bash
+cd solution
+curl -L -o dinov2_vitb14_pretrain.pth https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_pretrain.pth
+for s in 0 1 2 3 4; do
+  X="--variant v2 --seed $s --test-extras extras"
+  python evaluate_v3.py $X --arch resnet50 --weights resnet50_imagenet-micronet.pth --out results_v4/instrument_runs/inst_v4B_s$s
+  python evaluate_v3.py $X --arch resnet50 --weights resnet50_micronet.pth --shift --out results_v4/instrument_runs/inst_v4C_s$s
+  python evaluate_v3.py $X --arch resnet50 --weights resnet50_micronet.pth --shift --frac-w 2 --out results_v5/runs/v5D_s$s
+  python evaluate_v3.py $X --arch vitb14 --weights dinov2_vitb14_pretrain.pth --shift --out results_v5/runs/v5E_s$s
+  python evaluate_v3.py $X --arch resnet50 --weights resnet50_imagenet-micronet.pth --frac-w 2 --out results_v5/runs/v5F_s$s
+done
+python instruments_v4.py results_v4/instrument_runs/inst_v4C_s[0-4] --out results_v4/instruments --tag C
+python cost_sensitivity_v4.py results_v4/runs/v4C_s[0-4] --out results_v4/cost_sensitivity
+python combine_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
+python pool_robustness_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
+POOL="results_v4/instrument_runs/inst_v4[BC]_s[0-4] results_v5/runs/v5[DEF]_s[0-4]"
+python decision_v4.py $POOL --out results_v5/pool --tag v5pool
+python controls_v4.py $POOL --out results_v5/pool
+python figure_v5.py
+```
+
+`solution/hprc/` has the Slurm scripts used on a GPU cluster (`run_v4.slurm`,
+`run_v4_instruments.slurm` and `run_v5.slurm` run the arms as array jobs). Set the
+account and the Python environment in them before use.
 
 ## Files
 
@@ -316,22 +470,34 @@ Python environment in them before use.
 | `solution/decision_v4.py` | specimen-aware error model, exact dynamic program, conformal checks |
 | `solution/controls_v4.py` | equal-budget random and informed upgrade controls |
 | `solution/table_v4.py` | per-arm table (`results_v4/table_v4.md`) |
+| `solution/V4_INSTRUMENT_PLAN.md` | frozen-v4 tests (other microscopes, acquisition overhead), written before the runs |
+| `solution/instruments_v4.py` | decision layer on the other microscopes' acquisitions |
+| `solution/cost_sensitivity_v4.py` | decisions with 0–10 s of overhead per image |
+| `solution/V5_PLAN.md` | v5 arms, candidates, selection rule and the guard amendment, written before the runs |
+| `solution/v5_models.py` | DINOv2 ViT-B/14 encoder in the v4 U-Net decoder |
+| `solution/combine_v5.py` | v5 candidates, per-fold selection, decision layer, controls, instrument test |
+| `solution/pool_robustness_v5.py` | leave-one-arm-out pools (exploratory) |
+| `solution/figure_v5.py` | v5 error–cost and new-microscope figures |
 | `solution/decision_trace.ipynb` | replays the decision trace and the error–cost plot (CPU) |
 | `solution/results*/` | `summary.json`, `roi_results.csv`, per-view-set tables, figures |
 | `solution/results_v4/` | per-seed runs of arms A–C, decision layer and controls per arm |
+| `solution/results_v4/instrument_runs/`, `instruments/`, `cost_sensitivity/` | frozen-v4 test runs (B, C) and results (`instruments/RESULTS.md`) |
+| `solution/results_v5/` | v5 runs (D, E, F), `combine_v5.json`, `candidates_v5.md`, the pool's decision layer and controls (`pool/`), figures |
 | `solution/results_v3/` | `table_v3.md`, `summary_v3.json`, `per_region_v2_v3.csv`, one folder and log per seed run |
 
 ## Data and licences
 
 Data: HCCI SEM dataset v1, Zenodo record 21931379 (Bachmann, Stiefel, Müller,
 Mücklich), CC BY 4.0, via the starter's 48-image subset and central 1024 × 1024 crop;
-the v3 check also reads the other images of the original archive.
+the v3 check and the frozen-model tests also read the other images of the original
+archive.
 No image or label files are stored in this repository; the example figures show
 crops of the dataset images under the same licence. Starter code:
 DL4EM/michack3-reliable-sem (MIT), used unmodified as a dependency.
 
 Pretrained encoder weights: MicroNet ResNet-50 models from NASA's
 pretrained-microscopy-models (Stuckner, Harder & Smith, npj Comput Mater 2022), MIT
-licence, downloaded from huggingface.co/jstuckner; not stored here.
+licence, downloaded from huggingface.co/jstuckner; DINOv2 ViT-B/14 (Oquab et al., TMLR
+2024), Apache-2.0, from dl.fbaipublicfiles.com; neither is stored here.
 
 Code in this repository: MIT licence, see `LICENSE`.

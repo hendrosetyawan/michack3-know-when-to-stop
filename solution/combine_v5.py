@@ -48,11 +48,16 @@ def build(runs, arms):
         return dict(test=test, cs={f: train[f]["cross_specimen"] for f in test}, extras=exf,
                     n=len(dirs))
 
+    def dirs(arm):
+        found = sorted(d for root in runs for d in root.glob(f"{ARMS[arm]}_s[0-4]"))
+        assert len(found) == 5, (arm, found)
+        return found
+
     for a in arms:
-        C[a] = from_dirs(sorted(runs.glob(f"{ARMS[a]}_s[0-4]")))
+        C[a] = from_dirs(dirs(a))
     for name, members in POOLS.items():
         if all(m in arms for m in members):
-            C[name] = from_dirs(sorted(d for m in members for d in runs.glob(f"{ARMS[m]}_s[0-4]")))
+            C[name] = from_dirs([d for m in members for d in dirs(m)])
     C["switch"] = switch(C, arms)
     return C, groups
 
@@ -235,7 +240,8 @@ def metadata(cand, folds):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--runs", type=Path, required=True)
+    ap.add_argument("--runs", type=Path, nargs="+", required=True,
+                    help="folders holding the run folders (B and C reruns: results_v4/instrument_runs)")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--arms", default="BCDEF", help="arms whose 5 seeds finished")
     a = ap.parse_args()
@@ -265,7 +271,7 @@ def main():
     iou = {}
     for arm in arms:
         v = defaultdict(list)
-        for d in sorted(a.runs.glob(f"{ARMS[arm]}_s[0-4]")):
+        for d in sorted(d for root in a.runs for d in root.glob(f"{ARMS[arm]}_s[0-4]")):
             for r in csv.DictReader(open(d / "heldout_viewset_table.csv")):
                 if r["views"] in FIXED:
                     v[(r["views"], "all")].append(float(r["iou"]))

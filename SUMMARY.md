@@ -1,6 +1,6 @@
 # Know when to stop: a specimen-aware stop rule for carbide area fraction
 
-*Microscopy Hackathon 3, challenge 3.19. Starter 48-image subset, three specimen-held-out folds.*
+*Microscopy Hackathon 3, challenge 3.19. Starter 48-image subset, three specimen-held-out folds, plus the held-out specimen on four microscopes never used for training.*
 
 ## Question
 
@@ -9,65 +9,72 @@ fraction from a low-dwell BSE image, attach a confidence, then accept, buy anoth
 recorded view (SE low dwell, BSE or SE high dwell) or abstain. The confidence has to hold
 on a specimen the method has never seen, and every view costs beam time (dwell × pixels).
 
-## Recommended method
+## Recommended method (v5)
 
-**Measurement.** A U-Net whose ResNet-50 encoder was pretrained on 110k microscopy
-images (MicroNet, Stuckner et al. 2022), fed all acquired views plus "acquired" flags,
-trained with view dropout, intensity augmentation, random convolutions and rescaling.
-Five seeds: the estimate is their mean, their disagreement u is the uncertainty.
-**Decision.** Error = specimen bias + s·u·noise, fitted only on the training specimens
-(a model trained on one measures the other). This gives P(|error| ≤ tolerance) for a
-new specimen. An exact dynamic program over the 8 view subsets accepts when P ≥ 0.8,
-buys the next view when it is worth its cost, and otherwise abstains.
-**How we got here.** v1 (LightGBM, pre-registered) was barely better than the training
-mean (13.8 vs 14.3 pp). v2 (U-Net from scratch) reached 10.4 pp; training it on the full
-dataset (v3) did not help, because those images show the same 12 regions. v4 has three
-pretrained arms; the one used was picked by a training-only rule fixed before the runs.
+**Measurement.** 25 U-Nets used as one ensemble: three ResNet-50 encoders pretrained on
+110k microscopy images (MicroNet), with and without random convolutions, rescaling and an
+area-fraction loss, plus a self-supervised vision transformer (DINOv2 ViT-B/14), five
+seeds each. The estimate is their mean; their spread u is the uncertainty.
+**Decision.** Error = specimen bias + s·u·noise, fitted only on training specimens (a
+model trained on one measures the other), gives P(|error| ≤ tolerance) on a new specimen.
+An exact dynamic program over the 8 view subsets accepts when P ≥ 0.8, buys the next view
+when it is worth its cost, and otherwise abstains.
+**How we got here.** v1 (pre-registered) barely beat the training mean (13.8 vs 14.3 pp).
+v2 (U-Net) reached 10.4 pp; v4 (pretrained encoder, the decision layer above) 5.7 pp, with
+5 of 12 regions accepted at 10 pp and none wrong. v5 tested new arms and combinations
+under a plan committed before the runs; the pool of all 25 models was best on every test.
 
-## Results (12 held-out regions, MAE in percentage points)
+## Results (MAE in percentage points; cost in units of one BSE-low image)
 
-| Policy | MAE | Accepted | Wrong stops | Cost (× BSE low) |
+| 12 held-out regions | MAE | Accepted | Wrong stops | Cost |
 |---|---:|---:|---:|---:|
 | Starter: training mean / Otsu always high | 14.26 / 14.41 | 12 | – | 1 / 26 |
-| v4: BSE low only | 11.9 | 12 | – | 1 |
-| v4: SE low for a random 2 of 4 regions (20 draws) | 9.3 (7.1–12.2) | 12 | – | 1.5 |
-| v4: SE low for the 2 of 4 the seeds disagree on most | 7.1 | 12 | – | 1.5 |
-| v4: BSE low + SE low | **5.7** | 12 | – | **2** |
-| v4: all four views | 5.0 | 12 | – | 52 |
-| **v4 stop rule at 10 pp** | **1.0** (accepted) | **5** | **0** | **1.6** |
-| v4 stop rule at 7.5 pp / 5 pp | 0.9 / – | 3 / 0 | 0 / 0 | 1.5 / 1 |
+| v4 C: BSE low + SE low | 5.7 | 12 | – | 2 |
+| v5 pool: BSE low only | 8.6 | 12 | – | 1 |
+| v5 pool: SE low where the models disagree most (2 of 4) | 4.4 | 12 | – | 1.4 |
+| **v5 pool: BSE low + SE low** | **4.3** | 12 | – | **2** |
+| v5 pool: all four views | 6.2 | 12 | – | 52 |
+| **v5 stop rule at 10 pp** | **2.0** (accepted) | **6** | **0** | **1.4** |
+| **v5 stop rule at 5 pp** | **1.3** (accepted) | **3** | **0** | **1.5** |
 
-![Error vs acquisition cost, v4](solution/results_v4/figures/error_vs_cost_v4C.png)
+| Held-out specimen on new microscopes (125 acquisitions) | v4 C | **v5 pool** |
+|---|---:|---:|
+| MAE, BSE low + SE low | 7.9 | **6.2** |
+| Stop rule at 10 pp / 5 pp: accepted, wrong | 47, 11 / 3, 3 | **46, 0 / 18, 0** |
+
+![The stop rule on microscopes never seen in training](solution/results_v5/figures/instruments_v5.png)
 
 ## Findings
 
-1. **Buy the cheap SE view, skip high dwell.** SE low (2× cost) takes the error from
-   11.9 to 5.7 pp; both high-dwell views (another 50×) only reach 5.0. Sending SE low
-   to the regions the seeds disagree on most beats random allocation at the same budget
-   in 20 of 20 draws.
-2. **At 10 pp the rule accepts 5 of 12 regions with no wrong stop** (error of the
-   accepted 1.0 pp, 1.6× cost). They include v2's worst region (Q980_0h_WC_Detail_Vilella,
-   26 → 2.3 pp). Every as-cast region is abstained on (errors 0.6–29 pp).
-3. **5 pp cannot be certified on a new specimen, and the model says why.** In two folds
-   the fitted spread of the bias between specimens is 4.3–4.7 pp. With that bias alone,
-   even a perfectly repeatable measurement lands within 5 pp less than 80 % of the time.
-   Seed disagreement tracks the error (Spearman 0.71) but cannot see a shared bias.
-4. **Pretraining fixes the heat-treated specimens, not the as-cast one.** Q980_0h_WC
-   falls from 9.4 to 1.5–2.4 pp in every pretrained arm. The as-cast specimen, learned
-   from the two heat-treated ones, gets worse once SE views are added. More specimens,
-   not more images, is what this needs.
-5. **What did not work.** Conformal selection (Jin & Candès 2023) chose wrong regions
-   under specimen shift (3 of 4 wrong at 5 pp): its guarantee assumes exchangeable
-   specimens. The unselected arm B was better with BSE low alone (5.1 pp) but worst with
-   all views (13.8 pp); its training score was within 0.12 pp of C's.
+1. **5 pp is certified on a new specimen for the first time**: 3 of 12 regions (errors
+   0.3–3.1 pp) and 18 of 125 new-microscope acquisitions, with no wrong stop. Every earlier
+   version abstained on all 12 at 5 pp or stopped wrongly. On the 12 regions the rule makes
+   no wrong stop at any tolerance or cost weight.
+2. **The transformer is weak alone but makes the ensemble honest.** Alone, with BSE low,
+   it is the least accurate arm (19.5 pp). Every 4-arm pool that contains it makes no wrong
+   stop on the new microscopes at 10 pp; the one pool without it makes 5. It fails
+   differently from the ResNets, so its disagreement exposes errors they share and that seed
+   spread cannot see (on the Zeiss, five ResNet seeds agreed on a 99 %-carbide mask).
+3. **Buy the cheap SE view, skip high dwell.** SE low (2×) halves the error (8.6 → 4.3 pp);
+   high dwell (another 50×) makes it worse. Sending SE low to the half of the regions the
+   models disagree on most beats random allocation of the same budget in 20 of 20 draws.
+   Exploratory: SE low pays on Nital-etched regions, hardly on Vilella-etched ones.
+4. **Robust to how acquisition is costed.** Real frame time is not in the data; adding
+   0–10 s of overhead per image never causes a wrong stop, and up to 1 s nothing changes.
+5. **What did not work.** An area-fraction loss term (no accuracy gain), switching models
+   by view set, and v5's own selection rule: choosing per fold from two training specimens
+   picked the area-fraction arms, which then made a wrong stop at 5 pp and 16 on the new
+   microscopes. v4's recommended arm C failed its pre-registered new-microscope test (77 %
+   of accepts within 10 pp, bar 80 %). Conformal selection failed under specimen shift.
 
 ## Limits and honesty
 
-v1 was frozen before any held-out result and is reported unchanged. v2–v4, the decision
-layer and the controls were designed after seeing held-out results; v4's arms, selection
-rule and decision defaults were committed before the v4 runs, and every arm is
-reported. No held-out label enters training, calibration or selection. Three specimens
-and 12 regions is a small sample (one region moves coverage by 0.08). The masks are
-approximate and cost is the starter's dwell × pixels proxy. Data: HCCI SEM dataset
-(Zenodo 21931379, CC BY 4.0); encoder weights: NASA pretrained-microscopy-models (MIT).
-Code, per-seed results and a decision-trace notebook are in the repository.
+v1 was frozen before any held-out result and is reported unchanged. v2–v5 were designed
+after seeing held-out results; each version's plan was committed before its runs and every
+candidate is reported. The v5 pool is **not** what v5's planned rule picked: it was chosen
+after seeing all results, so it needs a new specimen to confirm. No held-out label enters
+training, calibration or selection. Three specimens and 12 regions is a small sample; the
+fitted bias between specimens is still up to 5.8 pp, so most as-cast and Q980_9h regions
+are abstained on. Data: HCCI SEM dataset (Zenodo 21931379, CC BY 4.0); weights: MicroNet
+(MIT), DINOv2 (Apache-2.0). Code, per-seed results and a decision-trace notebook are in
+the repository.

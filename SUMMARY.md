@@ -56,7 +56,7 @@ under a plan committed before the runs; the pool of all 25 models was best on ev
    differently from the ResNets, so its disagreement exposes errors they share and that seed
    spread cannot see (on the Zeiss, five ResNet seeds agreed on a 99 %-carbide mask).
 3. **Buy the cheap SE view, skip high dwell.** SE low (2×) halves the error (8.6 → 4.3 pp);
-   high dwell (another 50×) makes it worse. Sending SE low to the half of the regions the
+   high dwell costs 25–50× and gains at most 1.2 pp. Sending SE low to the half of the regions the
    models disagree on most beats random allocation of the same budget in 20 of 20 draws.
    Exploratory: SE low pays on Nital-etched regions, hardly on Vilella-etched ones.
 4. **Robust to how acquisition is costed.** Real frame time is not in the data; adding

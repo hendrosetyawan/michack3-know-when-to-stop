@@ -49,7 +49,7 @@ region in units of one low-dwell BSE image (dwell × pixels):
 | **v5 stop rule, tolerance 10 pp** | **2.0 (accepted)** | **6** | **0** | **1.4×** |
 | v5 stop rule, tolerance 7.5 pp | 2.1 (accepted) | 4 | 0 | 1.4× |
 | **v5 stop rule, tolerance 5 pp** | **1.3 (accepted)** | **3** | **0** | **1.5×** |
-| v5 rule-selected mix (planned), 10 pp / 5 pp | 2.2 / 4.1 | 6 / 2 | 0 / 1 | 1.3× |
+| v5 rule-selected mix (planned), 10 pp / 5 pp | 2.2 / 4.1 | 6 / 2 | 0 / 1 | 1.3× / 1.4× |
 
 The held-out specimen imaged by microscopes no model was trained on (125 acquisition
 groups; see "Frozen-v4 tests" and "v5"):
@@ -74,7 +74,8 @@ groups; see "Frozen-v4 tests" and "v5"):
   it makes 5 (of 55). A different encoder family fails differently, so its disagreement
   exposes the errors that the ResNet models share and that seed spread cannot see.
 - **Buy the cheap SE view, skip high dwell.** SE low (2×) takes the error from 8.6 to 4.3
-  pp; the high-dwell views (another 50×) make it worse (6.2). Giving SE low to the half of
+  pp. High-dwell views cost 25–50× and gain at most 1.2 pp (best: BSE low + BSE high +
+  SE high, 3.1 pp at 51×; all four views 6.2 pp). Giving SE low to the half of
   the regions the models disagree on most reaches 4.4 pp at 1.4×, better than all 20
   random draws at the same budget.
 - **The etchant says when SE low pays** (exploratory). SE low improves Nital-etched

@@ -34,11 +34,13 @@ was made after seeing the held-out results and needs a new specimen to confirm; 
 only pre-registered method. Adding v4 B behind the pool (v6), and training v4 B to 25
 seeds and using it alone, inside the pool or behind it (v7), and test-time BatchNorm
 adaptation (v8), a calibration correction for two training specimens (v9), reading the
-fraction as mean(p) (v10), three improved versions of B (v11) and adding them to the pool
-(v12) were tested under plans written first and not adopted: the rules that let B decide,
-the adapted models, the soft reading, the improved B and the larger pools stopped wrongly,
-the 45-model pool accepted fewer, and the correction and the pool with adapted B were safe
-but accepted no more of the 12 (sections v6 to v12).
+fraction as mean(p) (v10), three improved versions of B (v11), adding them to the pool
+(v12) and a model-free reinforcement-learning stop rule (v13) were tested under plans
+written first and not adopted: the rules that let B decide, the adapted models, the soft
+reading, the improved B, the larger pools and the RL rules stopped wrongly, the 45-model
+pool accepted fewer, and the correction and the pool with adapted B were safe but accepted
+no more of the 12 (sections v6 to v13). The submitted stop rule is itself model-based
+reinforcement learning (section v13).
 
 12 held-out regions (3 specimen-held-out folds), MAE in percentage points (for the stop
 rule: of the accepted regions, averaged per specimen and then over specimens), cost per
@@ -134,6 +136,7 @@ v1 and v2 use their own stop rules, the ensembles the v4 decision layer (λ = 0.
 | v11: v4 B, BatchNorm adapted (pick) | 3.6 / 4.4 / 4.7 | 3 / 0 | 9 / 0 | 1.3× | – | 87 / 9, 28 / 2 |
 | v11: pool with B shift-augmented | 8.8 / 3.5 / 8.6 | 4 / 0 | 6 / 0 | 1.4× | – | 51 / 0, 21 / 1 |
 | v12: pool plus B shift-augmented (pick) | 7.6 / 4.0 / 8.9 | 4 / 0 | 6 / 0 | 1.4× | – | 53 / 1, 20 / 0 |
+| v13: pool, model-free RL stop rule (RL2) | – | 6 / 0 | 9 / 0 | 1.4× | – | 73 / 8, 32 / 1 |
 
 ![Every version against the ideal](solution/results_v5/figures/versions_vs_ideal.png)
 
@@ -748,6 +751,46 @@ results in `solution/results_v12/`.
    tolerance. It accepts no more of the 12 regions, and the training rows did not pick it
    (11.0 against 10.8), so by the plan it is reported, not adopted.
 
+## v13: a model-free reinforcement-learning stop rule (post-hoc, plan written first)
+
+Planned in `solution/V13_PLAN.md` (committed before any v13 number; CPU only, the v5 runs).
+Stopping is a sequential decision: one episode is one region at one tolerance; the actions
+are accept, abstain or buy a missing view; the losses are λ · cost per view, 1 per wrong
+stop and 0.2 per abstention. **The submitted stop rule is already model-based
+reinforcement learning**: it learns a reward model (the specimen-bias error model) and a
+transition model (how the seed spread changes when a view is added) from the training rows
+and plans exactly with the Bellman equation. v13 tests the model-free alternative,
+**fitted Q-iteration** (batch RL) on the same training episodes: a logistic critic for
+P(within tolerance) and ridge-regressed continuation values, computed backwards over the
+view sets. Every training region has all view sets measured, so every action's outcome is
+observed and no simulator is needed. **RL1** uses log(tol / u); **RL2** adds the cross-view
+drift |f(S) − f(BSE low)| / tol. `solution/combine_v13.py`, results in `solution/results_v13/`.
+
+| Rule | Training loss | 12 regions, 5 / 7.5 / 10 pp | Other microscopes, 10 / 7.5 / 5 pp |
+|---|---:|---|---|
+| **v5 pool, model-based (kept)** | **10.8** | 3 / 0, 4 / 0, 6 / 0 | 46 / 0, 29 / **1**, 18 / 0 |
+| pool-RL1, model-free | 15.0 | 6 / 0, 7 / 0, 9 / 0 | 72 / **8**, 55 / **4**, 32 / **1** |
+| pool-RL2, model-free | 14.2 | 6 / 0, 6 / 0, 9 / 0 | 73 / **8**, 55 / **3**, 32 / **1** |
+
+| Replication (B and E seeds 5–9) | 12 regions, 5 / 7.5 / 10 pp | Other microscopes, 10 / 7.5 / 5 pp |
+|---|---|---|
+| v5 pool | 3 / 0, 4 / 0, 5 / 0 | 45 / 0, 27 / 0, 14 / 0 |
+| pool-RL1 | 6 / 0, 7 / **1**, 9 / **1** | 66 / **7**, 49 / **4**, 31 / 0 |
+| pool-RL2 | 6 / 0, 7 / **1**, 9 / **1** | 64 / **7**, 48 / **3**, 31 / **1** |
+
+1. **The training rows refuse the RL rules** (loss 15.0 and 14.2 against 10.8; they stop
+   wrongly on 3 training episodes per tolerance), so the pool stays.
+2. **On the 12 regions the RL rules look like the best result of the project**: twice the
+   pool's accepts at 5 pp (6 of 12) with no wrong stop. That is luck of the 12: in the
+   replication they accept AsCast_Overview_Vilella at 10 pp at 55.5 % against 32.5 %, and on
+   other microscopes they stop wrongly 8 / 4 / 1 times.
+3. **The failure is the one the plan predicted.** 23 of the 24 RL wrong stops on other
+   microscopes (main and replication, RL1) are AsCast, the specimen whose measurements are
+   biased as a whole. A critic learned from two training specimens has no way to know that a
+   new specimen can be shifted; the model-based rule carries that as the bias term τ. The
+   cross-view drift (RL2) does not carry it. With three specimens, the learned model of the
+   specimen bias is what makes the stop rule honest, and model-free RL throws it away.
+
 ## Honesty notes
 
 - v1 is the pre-registered method; its result is negative and is reported unchanged.
@@ -809,6 +852,10 @@ results in `solution/results_v12/`.
 - v12 is post-hoc and uses only saved runs. Its candidates were chosen after the v11 results
   (which showed pool-Bshift close to the pool), and that is why they exist; the plan and code
   were committed before v12 computed anything, and the pool reproduced v5's numbers.
+- v13 is post-hoc and uses only saved runs; the plan, code and a synthetic unit test (no
+  real data) were committed before any v13 number, and the pool reproduced v5's numbers.
+  The critic's settings (L2 logistic C = 1, ridge α = 1, the two feature sets) were fixed in
+  the plan and not tuned.
 - The DINOv2 transformer stands in for an SEM foundation model (Ahmed et al. 2026) whose
   weights are not public; its pretraining images are natural photographs, not SEM.
 - Real instrument time is not recorded in the dataset (PNG images; metadata gives
@@ -908,6 +955,8 @@ python combine_v11.py --out results_v11      # v11: improved v4 B and pool-Bshif
 python combine_v11.py --out results_v11/replication --seeds 5-9 --replication
 python combine_v12.py --out results_v12      # v12: the pool with the v11 B variants added (CPU)
 python combine_v12.py --out results_v12/replication --seeds 5-9 --replication
+python combine_v13.py --out results_v13      # v13: model-free RL stop rule vs the pool's (CPU)
+python combine_v13.py --out results_v13/replication --seeds 5-9 --replication
 python pool_robustness_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
 POOL="results_v4/instrument_runs/inst_v4[BC]_s[0-4] results_v5/runs/v5[DEF]_s[0-4]"
 python decision_v4.py $POOL --out results_v5/pool --tag v5pool
@@ -967,6 +1016,8 @@ account and the Python environment in them before use.
 | `solution/hprc/run_v11_bshift.slurm` | arm B with the shift pack, seeds 0–9 |
 | `solution/V12_PLAN.md` | v12 candidates (the pool with B-shift and/or B-BN16 added), selection and adoption, written before any v12 number |
 | `solution/combine_v12.py` | v12 selection, held-out and instrument tests (`results_v12/`) |
+| `solution/V13_PLAN.md` | v13 model-free RL stop rule (fitted Q-iteration), selection and adoption, written before any v13 number |
+| `solution/combine_v13.py` | v13 fitted Q-iteration stop rule and its tests (`results_v13/`) |
 | `solution/pool_robustness_v5.py` | leave-one-arm-out pools (exploratory) |
 | `solution/figure_v5.py` | v5 error–cost and new-microscope figures |
 | `solution/compare_versions.py` | every version against the ideal and an oracle (`results_v5/compare/`) |

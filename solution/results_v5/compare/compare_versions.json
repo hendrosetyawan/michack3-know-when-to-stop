@@ -798,5 +798,37 @@
    "BL+SL": 3.98,
    "all4": 8.89
   }
+ },
+ "v13: pool, model-free RL stop rule (RL2)": {
+  "stop": {
+   "5": {
+    "accepted": 6,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 1.82,
+    "cost_x": 1.5
+   },
+   "7.5": {
+    "accepted": 6,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 3.22,
+    "cost_x": 1.33
+   },
+   "10": {
+    "accepted": 9,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 3.72,
+    "cost_x": 1.42
+   }
+  },
+  "other_microscopes": {
+   "10": [
+    73,
+    8
+   ],
+   "5": [
+    32,
+    1
+   ]
+  }
  }
 }

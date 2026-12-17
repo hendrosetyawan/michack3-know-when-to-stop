@@ -34,10 +34,11 @@ was made after seeing the held-out results and needs a new specimen to confirm; 
 only pre-registered method. Adding v4 B behind the pool (v6), and training v4 B to 25
 seeds and using it alone, inside the pool or behind it (v7), and test-time BatchNorm
 adaptation (v8), a calibration correction for two training specimens (v9), reading the
-fraction as mean(p) (v10) and three improved versions of B (v11) were tested under plans
-written first and not adopted: the rules that let B decide, the adapted models, the soft
-reading and the improved B stopped wrongly, the 45-model pool accepted fewer, and the
-correction was safe but accepted no more of the 12 (sections v6 to v11).
+fraction as mean(p) (v10), three improved versions of B (v11) and adding them to the pool
+(v12) were tested under plans written first and not adopted: the rules that let B decide,
+the adapted models, the soft reading, the improved B and the larger pools stopped wrongly,
+the 45-model pool accepted fewer, and the correction and the pool with adapted B were safe
+but accepted no more of the 12 (sections v6 to v12).
 
 12 held-out regions (3 specimen-held-out folds), MAE in percentage points (for the stop
 rule: of the accepted regions, averaged per specimen and then over specimens), cost per
@@ -132,6 +133,7 @@ v1 and v2 use their own stop rules, the ensembles the v4 decision layer (λ = 0.
 | v10: pool, soft fraction mean(p) | 9.3 / 4.9 / 6.1 | 4 / 0 | 5 / 1 | 1.3× | – | 39 / 1, 15 / 0 |
 | v11: v4 B, BatchNorm adapted (pick) | 3.6 / 4.4 / 4.7 | 3 / 0 | 9 / 0 | 1.3× | – | 87 / 9, 28 / 2 |
 | v11: pool with B shift-augmented | 8.8 / 3.5 / 8.6 | 4 / 0 | 6 / 0 | 1.4× | – | 51 / 0, 21 / 1 |
+| v12: pool plus B shift-augmented (pick) | 7.6 / 4.0 / 8.9 | 4 / 0 | 6 / 0 | 1.4× | – | 53 / 1, 20 / 0 |
 
 ![Every version against the ideal](solution/results_v5/figures/versions_vs_ideal.png)
 
@@ -707,6 +709,45 @@ B-shift's. `solution/combine_v11.py`, results in `solution/results_v11/`.
    AsCast_Overview_Nital, 36.4 % against 41.6 %), where the pool makes none. By the rule the
    v5 pool stays.
 
+## v12: a more varied pool (post-hoc, plan written first)
+
+Planned in `solution/V12_PLAN.md` (committed before any v12 number; CPU only, saved runs).
+v5's lesson was that pooling models that fail differently makes the pool honest; v11 made
+two B variants that fail differently from B, but tested only swapping B for B-shift. v12
+adds them to the 25-model pool, B kept: **pool+Bshift** (30 models), **pool+BN16** (30, B
+read with BatchNorm adaptation from the v8 runs) and **pool+both** (35). Selection by the
+training rows; the pick had to beat the pool by more than 0.2. `solution/combine_v12.py`,
+results in `solution/results_v12/`.
+
+| Rule | Training loss | 12 regions, 5 / 7.5 / 10 pp | Other microscopes, 10 / 7.5 / 5 pp | MAE: BSE low / + SE low / all four |
+|---|---:|---|---|---|
+| v5 pool | 10.8 | 3 / 0, 4 / 0, 6 / 0 | 46 / 0, 29 / **1**, 18 / 0 | 8.6 / 4.3 / 6.2 |
+| **pool+Bshift (selected)** | **10.4** | 4 / 0, 4 / 0, 6 / 0 | 53 / **1**, 35 / 0, 20 / 0 | 7.6 / 4.0 / 8.9 |
+| pool+BN16 | 11.0 | 3 / 0, 4 / 0, 6 / 0 | 50 / 0, 34 / 0, 19 / 0 | 7.4 / 3.9 / 5.6 |
+| pool+both | 11.0 | 4 / 0, 5 / 0, 6 / 0 | 59 / **3**, 38 / 0, 21 / 0 | 6.8 / 3.7 / 8.0 |
+
+| Replication (B, B-shift, B-BN16, E seeds 5–9) | 12 regions, 5 / 7.5 / 10 pp | Other microscopes, 10 / 7.5 / 5 pp |
+|---|---|---|
+| v5 pool | 3 / 0, 4 / 0, 5 / 0 | 45 / 0, 27 / 0, 14 / 0 |
+| pool+Bshift | 3 / 0, 4 / 0, 6 / 0 | 48 / 0, 29 / 0, 18 / 0 |
+| pool+BN16 | 3 / 0, 4 / 0, 6 / 0 | 48 / 0, 28 / 0, 16 / 0 |
+| pool+both | 4 / 0, 4 / 0, 6 / 0 | 51 / 0, 31 / 0, 20 / 0 |
+
+1. **The training rows pick pool+Bshift.** It certifies all four Q980_0h_WC regions at 5 pp
+   (the pool three), removes the pool's 7.5 pp wrong stop on other microscopes, accepts more
+   there at every tolerance and makes no wrong stop in the replication. **It is not adopted**:
+   it makes one wrong stop at 10 pp on other microscopes (Helios G4 PFIB at 20 kV,
+   AsCast_Detail_Vilella, 56.7 % against 45.9 %, 0.8 pp past the tolerance), where the pool
+   makes none.
+2. **Adding models made the measurement better every time.** Each larger pool has a lower
+   BSE-low and BSE + SE error than the pool (down to 6.8 / 3.7 pp with 35 models) and accepts
+   more on other microscopes, the v5 lesson again; but the B variants lean the same way as B
+   on AsCast (too high), and the 35-model pool accepts three AsCast images wrongly at 10 pp.
+3. **pool+BN16 is the only v12 candidate with no wrong stop anywhere** (12 regions, other
+   microscopes at every tolerance, replication), and it accepts more than the pool on other microscopes at every
+   tolerance. It accepts no more of the 12 regions, and the training rows did not pick it
+   (11.0 against 10.8), so by the plan it is reported, not adopted.
+
 ## Honesty notes
 
 - v1 is the pre-registered method; its result is negative and is reported unchanged.
@@ -765,6 +806,9 @@ B-shift's. `solution/combine_v11.py`, results in `solution/results_v11/`.
   candidate pointed at the plain B runs reproduced v4 B and the v5 pool and computed no
   v11 number. The first real run of `combine_v11.py` stopped on a file check that wrongly
   included the temporary reading copies; it was fixed before any number was produced.
+- v12 is post-hoc and uses only saved runs. Its candidates were chosen after the v11 results
+  (which showed pool-Bshift close to the pool), and that is why they exist; the plan and code
+  were committed before v12 computed anything, and the pool reproduced v5's numbers.
 - The DINOv2 transformer stands in for an SEM foundation model (Ahmed et al. 2026) whose
   weights are not public; its pretraining images are natural photographs, not SEM.
 - Real instrument time is not recorded in the dataset (PNG images; metadata gives
@@ -862,6 +906,8 @@ python combine_v10.py --out results_v10/replication --seeds-be 5-9 --replication
 # v11 runs: the inst_v4B command above with --shift --out results_v11/runs/v11bshift_s<seed>, seeds 0-9
 python combine_v11.py --out results_v11      # v11: improved v4 B and pool-Bshift (CPU)
 python combine_v11.py --out results_v11/replication --seeds 5-9 --replication
+python combine_v12.py --out results_v12      # v12: the pool with the v11 B variants added (CPU)
+python combine_v12.py --out results_v12/replication --seeds 5-9 --replication
 python pool_robustness_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
 POOL="results_v4/instrument_runs/inst_v4[BC]_s[0-4] results_v5/runs/v5[DEF]_s[0-4]"
 python decision_v4.py $POOL --out results_v5/pool --tag v5pool
@@ -919,6 +965,8 @@ account and the Python environment in them before use.
 | `solution/V11_PLAN.md` | v11 candidates for improving v4 B, selection and the pool-Bshift check, written before any v11 run |
 | `solution/combine_v11.py` | v11 B-family selection, held-out and instrument tests, pool-Bshift (`results_v11/`) |
 | `solution/hprc/run_v11_bshift.slurm` | arm B with the shift pack, seeds 0–9 |
+| `solution/V12_PLAN.md` | v12 candidates (the pool with B-shift and/or B-BN16 added), selection and adoption, written before any v12 number |
+| `solution/combine_v12.py` | v12 selection, held-out and instrument tests (`results_v12/`) |
 | `solution/pool_robustness_v5.py` | leave-one-arm-out pools (exploratory) |
 | `solution/figure_v5.py` | v5 error–cost and new-microscope figures |
 | `solution/compare_versions.py` | every version against the ideal and an oracle (`results_v5/compare/`) |

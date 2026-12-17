@@ -19,3 +19,4 @@
 | v10: pool, soft fraction mean(p) | 9.3 / 4.9 / 6.1 | 4 / 0 | 5 / 1 | 1.3× | – | 39 / 1, 15 / 0 |
 | v11: v4 B, BatchNorm adapted (pick) | 3.6 / 4.4 / 4.7 | 3 / 0 | 9 / 0 | 1.3× | – | 87 / 9, 28 / 2 |
 | v11: pool with B shift-augmented | 8.8 / 3.5 / 8.6 | 4 / 0 | 6 / 0 | 1.4× | – | 51 / 0, 21 / 1 |
+| v12: pool plus B shift-augmented (pick) | 7.6 / 4.0 / 8.9 | 4 / 0 | 6 / 0 | 1.4× | – | 53 / 1, 20 / 0 |

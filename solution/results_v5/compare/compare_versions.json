@@ -761,5 +761,42 @@
    "BL+SL": 3.45,
    "all4": 8.58
   }
+ },
+ "v12: pool plus B shift-augmented (pick)": {
+  "stop": {
+   "5": {
+    "accepted": 4,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 1.91,
+    "cost_x": 1.5
+   },
+   "7.5": {
+    "accepted": 4,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 2.33,
+    "cost_x": 1.42
+   },
+   "10": {
+    "accepted": 6,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 2.85,
+    "cost_x": 1.42
+   }
+  },
+  "other_microscopes": {
+   "10": [
+    53,
+    1
+   ],
+   "5": [
+    20,
+    0
+   ]
+  },
+  "mae": {
+   "BL": 7.6,
+   "BL+SL": 3.98,
+   "all4": 8.89
+  }
  }
 }

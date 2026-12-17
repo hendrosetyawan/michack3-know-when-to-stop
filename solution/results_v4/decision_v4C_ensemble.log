@@ -1,4 +1,4 @@
-/Users/m17/Kuliah/STAT 683 Capstone/michack3_3.19/solution/decision_v4.py:123: RuntimeWarning: divide by zero encountered in divide
+solution/decision_v4.py:123: RuntimeWarning: divide by zero encountered in divide
   return float((self.w * (2 * norm.cdf(tol / sd) - 1)).sum())
 {"AsCast": 1.972005834128072, "Q980_0h_WC": 4.335729533542072, "Q980_9h_AC": 4.692190781326233}
 {"n": 96, "mean_p_good_at_5": 0.41071067114520976, "frac_good_at_5": 0.6354166666666666, "spearman_u_vs_error": 0.7061900719528047, "group_bound_coverage_all": 1.0}

@@ -1,4 +1,4 @@
-/Users/m17/Kuliah/STAT 683 Capstone/michack3_3.19/solution/decision_v4.py:123: RuntimeWarning: divide by zero encountered in divide
+solution/decision_v4.py:123: RuntimeWarning: divide by zero encountered in divide
   return float((self.w * (2 * norm.cdf(tol / sd) - 1)).sum())
 | Rule | Training loss | Held-out 5 pp: acc / wrong | 7.5 pp | 10 pp | Cost at 10 pp | Other microscopes 10 pp | 5 pp |
 |---|---:|---|---|---|---:|---|---|

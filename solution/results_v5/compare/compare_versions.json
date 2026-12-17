@@ -581,5 +581,42 @@
     0
    ]
   }
+ },
+ "v8: pool, BatchNorm adapted (BN-16)": {
+  "stop": {
+   "5": {
+    "accepted": 0,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": null,
+    "cost_x": 1.25
+   },
+   "7.5": {
+    "accepted": 3,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 1.65,
+    "cost_x": 1.58
+   },
+   "10": {
+    "accepted": 6,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 2.25,
+    "cost_x": 1.67
+   }
+  },
+  "other_microscopes": {
+   "10": [
+    44,
+    2
+   ],
+   "5": [
+    0,
+    0
+   ]
+  },
+  "mae": {
+   "BL": 6.11,
+   "BL+SL": 3.75,
+   "all4": 3.96
+  }
  }
 }

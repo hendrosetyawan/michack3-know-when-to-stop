@@ -72,7 +72,7 @@ from matplotlib.patches import Patch
 fig.legend(handles=[Patch(color="#4a7f8c", label="accepted, within tolerance"),
                     Patch(color="#b5562f", label="accepted, wrong")], fontsize=7.5, loc="lower center",
            ncol=2, frameon=False)
-fig.suptitle("Held-out specimen on microscopes never seen in training", fontsize=9.5)
+fig.suptitle("Held-out specimen on other microscopes and voltages (125 acquisitions)", fontsize=9.5)
 plt.tight_layout(rect=(0, 0.07, 1, 1))
 plt.savefig(out / "instruments_v5.png", dpi=160)
 print(out / f"error_vs_cost_{TAG}.png")

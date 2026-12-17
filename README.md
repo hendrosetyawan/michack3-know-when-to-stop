@@ -9,8 +9,8 @@ starter's three specimen-held-out folds and its label-free observation replay.
 All methods are trained and tested on the starter's 48-image subset (12 regions × 4
 views, Helios NanoLab, 10 kV), except the v3 check, which also trains on the rest of the
 full dataset (listed in `solution/results_v3/extras_index.json`). The frozen-model tests
-also measure the held-out specimen's images from other microscopes, which no model
-trains on.
+also measure the held-out specimen's images from other microscopes and voltages,
+which no model trains on.
 
 ## Recommended method (v5) and headline result
 
@@ -33,7 +33,8 @@ models needs no selection and was best on every test, so it is recommended. That
 was made after seeing the held-out results and needs a new specimen to confirm; v1 is the
 only pre-registered method.
 
-12 held-out regions (3 specimen-held-out folds), MAE in percentage points, cost per
+12 held-out regions (3 specimen-held-out folds), MAE in percentage points (for the stop
+rule: of the accepted regions, averaged per specimen and then over specimens), cost per
 region in units of one low-dwell BSE image (dwell × pixels):
 
 | Policy | MAE (pp) | Accepted | Wrong stops | Cost |
@@ -51,8 +52,8 @@ region in units of one low-dwell BSE image (dwell × pixels):
 | **v5 stop rule, tolerance 5 pp** | **1.3 (accepted)** | **3** | **0** | **1.5×** |
 | v5 rule-selected mix (planned), 10 pp / 5 pp | 2.2 / 4.1 | 6 / 2 | 0 / 1 | 1.3× / 1.4× |
 
-The held-out specimen imaged by microscopes no model was trained on (125 acquisition
-groups; see "Frozen-v4 tests" and "v5"):
+The held-out specimen imaged on three other microscopes and on the training microscope at
+5 and 20 kV (125 acquisition groups, "new microscopes" below; see "Frozen-v4 tests" and "v5"):
 
 | | v4 C | v5 rule-selected mix | **v5 pool** |
 |---|---:|---:|---:|
@@ -60,7 +61,7 @@ groups; see "Frozen-v4 tests" and "v5"):
 | Stop rule at 10 pp: accepted / wrong | 47 / 11 | 47 / 16 | **46 / 0** |
 | Stop rule at 5 pp: accepted / wrong | 3 / 3 | 8 / 3 | **18 / 0** |
 
-![The stop rule on microscopes never seen in training](solution/results_v5/figures/instruments_v5.png)
+![The stop rule on other microscopes and voltages](solution/results_v5/figures/instruments_v5.png)
 
 - **5 pp is certified on a new specimen for the first time.** At 5 pp the rule accepts 3
   of 12 regions (errors 0.3, 0.5 and 3.1 pp) and 18 of 125 new-microscope acquisitions

@@ -1,6 +1,6 @@
 # Know when to stop: a specimen-aware stop rule for carbide area fraction
 
-*Microscopy Hackathon 3, challenge 3.19. Starter 48-image subset, three specimen-held-out folds, plus the held-out specimen on four microscopes never used for training.*
+*Microscopy Hackathon 3, challenge 3.19. Starter 48-image subset, three specimen-held-out folds, plus the held-out specimen on three other microscopes and at two other voltages.*
 
 ## Question
 
@@ -24,7 +24,7 @@ v2 (U-Net) reached 10.4 pp; v4 (pretrained encoder, the decision layer above) 5.
 5 of 12 regions accepted at 10 pp and none wrong. v5 tested new arms and combinations
 under a plan committed before the runs; the pool of all 25 models was best on every test.
 
-## Results (MAE in percentage points; cost in units of one BSE-low image)
+## Results (MAE in percentage points, for the stop rule of the accepted regions averaged per specimen; cost in units of one BSE-low image)
 
 | 12 held-out regions | MAE | Accepted | Wrong stops | Cost |
 |---|---:|---:|---:|---:|
@@ -37,34 +37,35 @@ under a plan committed before the runs; the pool of all 25 models was best on ev
 | **v5 stop rule at 10 pp** | **2.0** (accepted) | **6** | **0** | **1.4** |
 | **v5 stop rule at 5 pp** | **1.3** (accepted) | **3** | **0** | **1.5** |
 
-| Held-out specimen on new microscopes (125 acquisitions) | v4 C | **v5 pool** |
+| Held-out specimen, other microscopes and voltages (125 acquisitions) | v4 C | **v5 pool** |
 |---|---:|---:|
 | MAE, BSE low + SE low | 7.9 | **6.2** |
 | Stop rule at 10 pp / 5 pp: accepted, wrong | 47, 11 / 3, 3 | **46, 0 / 18, 0** |
 
-![The stop rule on microscopes never seen in training](solution/results_v5/figures/instruments_v5.png)
+![The stop rule on other microscopes and voltages](solution/results_v5/figures/instruments_v5.png)
 
 ## Findings
 
 1. **5 pp is certified on a new specimen for the first time**: 3 of 12 regions (errors
-   0.3–3.1 pp) and 18 of 125 new-microscope acquisitions, with no wrong stop. Every earlier
-   version abstained on all 12 at 5 pp or stopped wrongly. On the 12 regions the rule makes
-   no wrong stop at any tolerance or cost weight.
+   0.3–3.1 pp) and 18 of 125 acquisitions on other microscopes and voltages, with no wrong
+   stop. Every earlier version abstained on all 12 at 5 pp or stopped wrongly. On the 12
+   regions the rule makes no wrong stop at any tolerance or cost weight.
 2. **The transformer is weak alone but makes the ensemble honest.** Alone, with BSE low,
    it is the least accurate arm (19.5 pp). Every 4-arm pool that contains it makes no wrong
-   stop on the new microscopes at 10 pp; the one pool without it makes 5. It fails
+   stop on the other microscopes at 10 pp; the one pool without it makes 5. It fails
    differently from the ResNets, so its disagreement exposes errors they share and that seed
    spread cannot see (on the Zeiss, five ResNet seeds agreed on a 99 %-carbide mask).
 3. **Buy the cheap SE view, skip high dwell.** SE low (2×) halves the error (8.6 → 4.3 pp);
-   high dwell costs 25–50× and gains at most 1.2 pp. Sending SE low to the half of the regions the
-   models disagree on most beats random allocation of the same budget in 20 of 20 draws.
+   high dwell costs 25–50× and gains at most 1.2 pp. Sending SE low to the half of the
+   regions the models disagree on most beats random allocation of the same budget in 20 of
+   20 draws.
    Exploratory: SE low pays on Nital-etched regions, hardly on Vilella-etched ones.
 4. **Robust to how acquisition is costed.** Real frame time is not in the data; adding
    0–10 s of overhead per image never causes a wrong stop, and up to 1 s nothing changes.
 5. **What did not work.** An area-fraction loss term (no accuracy gain), switching models
    by view set, and v5's own selection rule: choosing per fold from two training specimens
-   picked the area-fraction arms, which then made a wrong stop at 5 pp and 16 on the new
-   microscopes. v4's recommended arm C failed its pre-registered new-microscope test (77 %
+   picked the area-fraction arms, which then made a wrong stop at 5 pp and 16 on the other
+   microscopes. v4's recommended arm C failed its pre-registered other-microscope test (77 %
    of accepts within 10 pp, bar 80 %). Conformal selection failed under specimen shift.
 
 ## Limits and honesty

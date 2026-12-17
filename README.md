@@ -33,9 +33,10 @@ models needs no selection and was best on every test, so it is recommended. That
 was made after seeing the held-out results and needs a new specimen to confirm; v1 is the
 only pre-registered method. Adding v4 B behind the pool (v6), and training v4 B to 25
 seeds and using it alone, inside the pool or behind it (v7), and test-time BatchNorm
-adaptation (v8) were tested under plans written first and not adopted: the rules that let B
-decide and the adapted models stopped wrongly on other microscopes, and the 45-model pool
-accepted fewer (sections v6, v7 and v8).
+adaptation (v8) and a calibration correction for two training specimens (v9) were tested
+under plans written first and not adopted: the rules that let B decide and the adapted
+models stopped wrongly on other microscopes, the 45-model pool accepted fewer, and the
+correction was safe but accepted no more of the 12 (sections v6 to v9).
 
 12 held-out regions (3 specimen-held-out folds), MAE in percentage points (for the stop
 rule: of the accepted regions, averaged per specimen and then over specimens), cost per
@@ -126,6 +127,7 @@ v1 and v2 use their own stop rules, the ensembles the v4 decision layer (λ = 0.
 | v7: pool with 25-seed B (45) | 5.4 / 4.9 / 9.3 | 3 / 0 | 6 / 0 | 1.4× | – | 44 / 0, 15 / 0 |
 | v7: pool, then 25-seed B checked | – | 4 / 0 | 6 / 0 | 1.4× | – | 54 / 2, 20 / 0 |
 | v8: pool, BatchNorm adapted (BN-16) | 6.1 / 3.8 / 4.0 | 0 / 0 | 6 / 0 | 1.7× | – | 44 / 2, 0 / 0 |
+| v9: pool, bias for 2 specimens (pool-k) | – | 3 / 0 | 6 / 0 | 1.4× | – | 48 / 0, 18 / 0 |
 
 ![Every version against the ideal](solution/results_v5/figures/versions_vs_ideal.png)
 
@@ -592,6 +594,39 @@ arms × seeds 0–4, plus arms B and E seeds 5–9 for the replication; computed
 | BN-full | 0 / 0, 2 / **1**, 3 / 0 | 1.08× | 30 / **12**, 19 / **9**, 0 / 0 | 10.0 / 9.0 / 8.5 |
 | BN-16 | 0 / 0, 3 / 0, 6 / 0 | 1.58× | 57 / **2**, 35 / **3**, 0 / 0 | 6.3 / 3.6 / 3.8 |
 
+## v9: correcting the calibration for two training specimens (post-hoc, CPU only)
+
+Planned in `solution/V9_PLAN.md` (committed with the code before any v9 number). The bias
+between specimens is calibrated with pools trained on **one** specimen, while the
+deployed pool is trained on **two**. If each specimen has an exchangeable offset δ ~ N(0,
+τ0²) and a model inherits the mean offset of its training specimens, the bias variance is
+τ0²(1 + 1/k) for k training specimens, so the deployed pool's is 3/4 of the calibrated
+one. **pool-k** is the v5 pool with the bias SD in P(good) scaled by √(3/4) ≈ 0.87 (not
+tuned; the only candidate, because training rows cannot score it: there both sides are
+single-specimen pools). `solution/combine_v9.py`, results in `solution/results_v9/`.
+
+| Test | Rule | 12 regions, 5 / 7.5 / 10 pp: accepted / wrong | Cost at 10 pp | Other microscopes, 10 / 7.5 / 5 pp |
+|---|---|---|---:|---|
+| v5 runs | pool | 3 / 0, 4 / 0, 6 / 0 | 1.42× | 46 / 0, 29 / **1**, 18 / 0 |
+| v5 runs | pool-k | 3 / 0, 4 / 0, 6 / 0 | 1.42× | 48 / 0, 35 / **1**, 18 / 0 |
+| replication A (B, E seeds 5–9) | pool | 3 / 0, 4 / 0, 5 / 0 | 1.33× | 45 / 0, 27 / 0, 14 / 0 |
+| replication A | pool-k | 3 / 0, 4 / 0, 6 / 0 | 1.42× | 46 / 0, 27 / 0, 15 / 0 |
+| replication B (v8 retrained runs) | pool | 3 / 0, 3 / 0, 4 / 0 | 1.58× | 34 / 0, 21 / 0, 11 / 0 |
+| replication B | pool-k | 3 / 0, 4 / 0, 5 / 0 | 1.58× | 35 / 0, 25 / 0, 11 / 0 |
+
+1. **Safe but not adopted.** pool-k adds no wrong stop anywhere (the one at 7.5 pp on
+   other microscopes is the pool's own: Zeiss Gemini 10 kV, 30.0 % against 22.2 %), and
+   accepts more on other microscopes and in both replications (one Q980_9h_AC region at
+   10 pp each time). On the v5 runs it accepts the same 12-region set as the pool, so the
+   planned rule (more held-out accepts) keeps the pool.
+2. **The assumption fails where it matters** (training rows only, `assumption_check` in
+   `combine_v9.json`). The model says a calibration pair's errors cancel. Held out AsCast
+   and Q980_0h_WC they nearly do (sums 2.1 and −1.7 pp), but held out Q980_9h_AC the pool
+   trained on Q980_0h_WC alone overestimates AsCast by 16.7 pp while the reverse errs by
+   −3.3 pp. That fold's caution comes from one narrow training specimen, not from a
+   symmetric offset between specimens, so a 13 % smaller bias (5.8 to 5.0 pp) cannot lift
+   P(good) to 0.8 at 5 pp there.
+
 ## Honesty notes
 
 - v1 is the pre-registered method; its result is negative and is reported unchanged.
@@ -640,6 +675,9 @@ arms × seeds 0–4, plus arms B and E seeds 5–9 for the replication; computed
   (`V8_PLAN.md`, with the code) before any v8 run. A code check ran `combine_v8.py` on the
   v5 runs (which have no adapted readings) and reproduced the v5 pool; it computed no v8
   number. The diagnoses in findings 3 and 5 were made afterwards.
+- v9 is post-hoc: the idea came from the v5–v8 diagnosis of the Q980_9h_AC fold. The factor
+  √(3/4) follows from the stated model and was fixed with the code before any v9 number;
+  no other factor was computed.
 - The DINOv2 transformer stands in for an SEM foundation model (Ahmed et al. 2026) whose
   weights are not public; its pretraining images are natural photographs, not SEM.
 - Real instrument time is not recorded in the dataset (PNG images; metadata gives
@@ -730,6 +768,7 @@ python screen_v8.py --out results_v8        # v8 screen: training rows only
 # v8 runs: the five v5 arm commands above with --bn-adapt 0,16 --out results_v8/runs/v8bn_<arm>_s<seed>
 python combine_v8.py --out results_v8        # v8: test-time BatchNorm adaptation (CPU, about 5 min)
 python combine_v8.py --out results_v8/replication --seeds-be 5-9 --replication
+python combine_v9.py --out results_v9        # v9: calibration for two training specimens (CPU)
 python pool_robustness_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
 POOL="results_v4/instrument_runs/inst_v4[BC]_s[0-4] results_v5/runs/v5[DEF]_s[0-4]"
 python decision_v4.py $POOL --out results_v5/pool --tag v5pool
@@ -779,6 +818,8 @@ account and the Python environment in them before use.
 | `solution/screen_v8.py` | v8 screen: other ways to combine the 25 fractions, training rows only (`results_v8/screen_v8.json`) |
 | `solution/combine_v8.py` | v8 readings, training-row selection, held-out and instrument tests (`results_v8/`) |
 | `solution/hprc/run_v8_bn.slurm` | the five arms with `--bn-adapt 0,16` (seeds 0–4; B and E 5–9 for the replication) |
+| `solution/V9_PLAN.md` | v9 calibration correction for two training specimens, written before any v9 number |
+| `solution/combine_v9.py` | v9 pool-k on the v5 runs and two replications, with the assumption check (`results_v9/`) |
 | `solution/pool_robustness_v5.py` | leave-one-arm-out pools (exploratory) |
 | `solution/figure_v5.py` | v5 error–cost and new-microscope figures |
 | `solution/compare_versions.py` | every version against the ideal and an oracle (`results_v5/compare/`) |

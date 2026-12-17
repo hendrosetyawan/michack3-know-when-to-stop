@@ -15,3 +15,4 @@
 | v7: pool with 25-seed B (45) | 5.4 / 4.9 / 9.3 | 3 / 0 | 6 / 0 | 1.4× | – | 44 / 0, 15 / 0 |
 | v7: pool, then 25-seed B checked | – | 4 / 0 | 6 / 0 | 1.4× | – | 54 / 2, 20 / 0 |
 | v8: pool, BatchNorm adapted (BN-16) | 6.1 / 3.8 / 4.0 | 0 / 0 | 6 / 0 | 1.7× | – | 44 / 2, 0 / 0 |
+| v9: pool, bias for 2 specimens (pool-k) | – | 3 / 0 | 6 / 0 | 1.4× | – | 48 / 0, 18 / 0 |

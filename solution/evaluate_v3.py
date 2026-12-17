@@ -283,12 +283,17 @@ def main():
     p.add_argument("--bn-adapt", default="",
                    help="v8 (V8_PLAN.md): comma-separated BatchNorm prior weights; also record "
                         "test-time adapted fractions (fraction_bn<prior>) from the same model")
+    p.add_argument("--alt-soft", action="store_true",
+                   help="v10 (V10_PLAN.md): also record the soft fraction mean(p) (fraction_soft)")
     a = p.parse_args()
     assert (a.arch != "scratch") == bool(a.weights), "--weights goes with a pretrained --arch"
     CFG.update(arch=a.arch, weights=a.weights, shift=a.shift, frac_w=a.frac_w)
     V2.BN_ADAPT = tuple(float(k) for k in a.bn_adapt.split(",")) if a.bn_adapt else ()
     if V2.BN_ADAPT:
         CFG.update(bn_adapt=list(V2.BN_ADAPT))
+    V2.ALT_SOFT = a.alt_soft
+    if a.alt_soft:
+        CFG.update(alt_soft=True)
     OUT = a.out
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "masks").mkdir(exist_ok=True)
@@ -448,7 +453,7 @@ def main():
         dict(roi=roi, specimen=info["held"], views=label_set(vs),
              **{k: row[k] for k in ("fraction", "ref", "error_pp", "bound_pp", "nov",
                                     "tta", "band", "spread", "iou", "cost")},
-             **{k: v for k, v in row.items() if k.startswith("fraction_bn")})
+             **{k: v for k, v in row.items() if k.startswith("fraction_")})
         for roi, info in tables.items() for vs, row in info["table"].items()])
     (OUT / "summary.json").write_text(json.dumps(
         dict(tolerance_pp=TOLERANCE, config=dict(variant=a.variant, seed=a.seed,

@@ -207,6 +207,7 @@ def predict(model, x):
 
 
 BN_ADAPT = ()  # v8 (V8_PLAN.md): prior weights for test-time BatchNorm adaptation; () = off
+ALT_SOFT = False  # v10 (V10_PLAN.md): also record the soft fraction mean(p)
 
 
 class bn_adapted:
@@ -285,13 +286,15 @@ class SetMeasurer:
     def __init__(self, model, novref, views: dict, rows=slice(None), alt=False):
         self.model, self.novref, self.views, self.rows = model, novref, views, rows
         self.cache = {}
-        self.alt = alt and bool(BN_ADAPT)  # v8: also record BatchNorm-adapted fractions
+        self.alt = alt and (bool(BN_ADAPT) or ALT_SOFT)  # v8 / v10: also record other readings
 
     def _pred(self, vs):
         if vs not in self.cache:
             x = make_input({v: self.views[v] for v in vs}, self.rows)
             p, fr, _ = predict(self.model, x)
             alts = {}
+            if self.alt and ALT_SOFT:
+                alts["fraction_soft"] = float(p.mean())
             if self.alt:
                 for k in BN_ADAPT:
                     with bn_adapted(self.model, k):

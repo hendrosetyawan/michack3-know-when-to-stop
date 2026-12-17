@@ -72,3 +72,18 @@ Defaults fixed now; sensitivity tables reported, never tuned on held-out folds.
 - If the five seeds of an arm have not finished by 11:00 CST on 17 Dec, that arm is left
   out rather than reported on partial seeds.
 - The decision layer is frozen at 13:00 CST on 17 Dec.
+
+## Amendments (same evening, before any v4 result existed)
+
+Both were made while building the decision layer on the existing v2 five-seed
+ensemble (`results_v4/decision_v2_ensemble/`), whose held-out numbers were already known.
+
+- Error model noise is Gaussian, not Student-t: with Gaussian noise the specimen bias
+  integrates out exactly, so the posterior over (tau, s) is computed without
+  approximation.
+- Dynamic program: the first version predicted the seed SD after buying a view by the
+  median training ratio, so buying a view never looked worthwhile and the rule abstained
+  at once everywhere. The run version averages the expected loss over the training
+  regions' ratios (as the research notes proposed). Defaults (s_tau, A/W, lambda grid,
+  q) are unchanged.
+- The equal-budget controls (`controls_v4.py`) were also run on the v2 ensemble.

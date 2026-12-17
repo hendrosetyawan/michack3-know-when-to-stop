@@ -18,7 +18,8 @@ import pandas as pd
 BASE = 419430.4  # mean cost of one BSE-low image over the 12 regions
 TOLS = (5.0, 7.5, 10.0)
 BL, SL, ALL4 = "bse_low", "bse_low+se_low", "bse_low+bse_high+se_low+se_high"
-R4, R5 = Path("results_v4"), Path("results_v5")
+R4, R5, R6 = Path("results_v4"), Path("results_v5"), Path("results_v6")
+FINAL = "v5 pool of 25 (final)"
 
 VERSIONS = [  # name, fixed per-view-set rows, stop-rule rows, kind
     ("v1, pre-registered", "results/heldout_viewset_table.csv", "results/roi_results.csv", "own"),
@@ -30,6 +31,7 @@ VERSIONS = [  # name, fixed per-view-set rows, stop-rule rows, kind
     ("v4 C (v4's pick)", R4 / "decision_v4C_ensemble/fixed_viewset_rows_v4C.csv", R4 / "decision_v4C_ensemble/dp_policy_rows_v4C.csv", "dp"),
     ("v5 planned pick", R5 / "fixed_rows_selected.csv", R5 / "policy_rows_selected.csv", "sel"),
     ("v5 pool of 25 (final)", R5 / "pool/fixed_viewset_rows_v5pool.csv", R5 / "pool/dp_policy_rows_v5pool.csv", "dp"),
+    ("v6: pool, then v4 B checked", None, R6 / "heldout_rows_v6.csv", "v6"),  # V6_PLAN.md
 ]
 INSTRUMENTS = {"v4 B": "B", "v4 C (v4's pick)": "C", "v5 planned pick": "selected", "v5 pool of 25 (final)": "pool(B,C,D,E,F)"}
 
@@ -46,6 +48,8 @@ def stop_rows(path, kind, tol):
     p = pd.read_csv(path)
     if kind == "own":
         p = p[p.policy == f"stop_abstain@{tol:g}"].rename(columns={"cost_proxy": "cost"})
+    elif kind == "v6":  # the rule V6_PLAN.md selected; it reports the pool's or B's estimate
+        p = p[(p.rule == "pool -> B-check") & (p.tol == tol)].assign(cost=lambda d: d.cost_x * BASE)
     elif kind == "dp":
         p = p[(p.tol == tol) & (p.lam == 0.01)]
     else:
@@ -69,7 +73,12 @@ def main():
     costs = pd.read_csv(R5 / "pool/fixed_viewset_rows_v5pool.csv")[["roi", "views", "cost"]]
     inst = json.loads((R5 / "combine_v5.json").read_text())["instrument_test"]
     out = {}
+    v6 = json.loads((R6 / "combine_v6.json").read_text())["instrument_test"]["pool -> B-check"]
     for name, fx, st, kind in VERSIONS:
+        if fx is None:  # v6: no single estimate per view set, so no fixed view-set MAE or oracle
+            out[name] = dict(stop={f"{t:g}": stop_rows(st, kind, t) for t in TOLS},
+                             other_microscopes={t: [v6[t]["accepted"], v6[t]["wrong_stops"]] for t in ("10", "5")})
+            continue
         f = fixed_table(fx, costs)
         assert f.roi.nunique() == 12 and len(f) == 96, (name, len(f))
         mae = f.groupby("views").err.mean()
@@ -90,11 +99,13 @@ def main():
              "|---|---|---|---|---:|---|---|",
              "| **Ideal** | 0 / 0 / 0 | 12 / 0 | 12 / 0 | 1× | 12 / 12 | 125 / 0, 125 / 0 |"]
     for name, r in out.items():
-        m = r["mae"]
+        m = r.get("mae")
         om = r.get("other_microscopes")
+        mtxt = f"{m['BL']:.1f} / {m['BL+SL']:.1f} / {m['all4']:.1f}" if m else "–"
+        otxt = f"{r['oracle']['5']['accepted']} / {r['oracle']['10']['accepted']}" if m else "–"
         oms = f"{om['10'][0]} / {om['10'][1]}, {om['5'][0]} / {om['5'][1]}" if om else "not measured"
-        lines.append(f"| {name} | {m['BL']:.1f} / {m['BL+SL']:.1f} / {m['all4']:.1f} | {aw(r['stop']['5'])} | {aw(r['stop']['10'])} "
-                     f"| {r['stop']['10']['cost_x']:.1f}× | {r['oracle']['5']['accepted']} / {r['oracle']['10']['accepted']} | {oms} |")
+        lines.append(f"| {name} | {mtxt} | {aw(r['stop']['5'])} | {aw(r['stop']['10'])} "
+                     f"| {r['stop']['10']['cost_x']:.1f}× | {otxt} | {oms} |")
     (R5 / "compare/compare_versions.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
     figure(out)
@@ -105,14 +116,15 @@ def figure(out):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     names = list(out)[::-1]
-    fig, axs = plt.subplots(1, 2, figsize=(7.4, 3.9), sharey=True)
+    fig, axs = plt.subplots(1, 2, figsize=(7.4, 4.2), sharey=True)
     for ax, t in zip(axs, ("5", "10")):
         for y, n in enumerate(names):
-            st, orc = out[n]["stop"][t], out[n]["oracle"][t]["accepted"]
+            st = out[n]["stop"][t]
             ok, wr = st["accepted"] - st["wrong"], st["wrong"]
             ax.barh(y, ok, color="#4a7f8c", height=0.6)
             ax.barh(y, wr, left=ok, color="#b5562f", height=0.6)
-            ax.plot(orc, y, marker="D", ms=6, mfc="white", mec="#333333", mew=1.2, ls="none")
+            if "oracle" in out[n]:
+                ax.plot(out[n]["oracle"][t]["accepted"], y, marker="D", ms=6, mfc="white", mec="#333333", mew=1.2, ls="none")
             ax.text(12.6, y, f"{st['accepted']} / {wr}", va="center", fontsize=7.5)
         ax.axvline(12, color="#333333", ls="--", lw=1)
         ax.set_xlim(0, 15.5)
@@ -124,7 +136,7 @@ def figure(out):
         ax.grid(axis="x", alpha=0.3)
         ax.spines[["top", "right"]].set_visible(False)
     axs[0].set_yticks(range(len(names)), names)
-    axs[0].get_yticklabels()[0].set_fontweight("bold")
+    axs[0].get_yticklabels()[names.index(FINAL)].set_fontweight("bold")
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
     fig.legend(handles=[Patch(color="#4a7f8c", label="accepted, within tolerance"), Patch(color="#b5562f", label="accepted, wrong"),
@@ -132,7 +144,12 @@ def figure(out):
                         Line2D([], [], color="#333333", ls="--", label="ideal (all 12)")],
                loc="lower center", ncol=4, fontsize=7.5, frameon=False)
     fig.suptitle("Every version against the ideal, 12 held-out regions", fontsize=9.5)
-    plt.tight_layout(rect=(0, 0.07, 1, 1))
+    om = {n: out[n]["other_microscopes"]["10"] for n in (FINAL, "v6: pool, then v4 B checked")}
+    fig.text(0.5, 0.098, f"Same specimen on other microscopes and voltages, 10 pp: v5 pool {om[FINAL][0]} accepted, "
+             f"{om[FINAL][1]} wrong; v6 {om['v6: pool, then v4 B checked'][0]} accepted, "
+             f"{om['v6: pool, then v4 B checked'][1]} wrong.\nv4 B: first runs; an identical rerun accepts 7 / 0 at 10 pp.",
+             ha="center", va="center", fontsize=7, color="#444444")
+    plt.tight_layout(rect=(0, 0.13, 1, 1))
     fig.savefig(R5 / "figures/versions_vs_ideal.png", dpi=200, facecolor="white")
 
 

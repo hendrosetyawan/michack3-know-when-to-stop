@@ -31,7 +31,8 @@ runs) listed 9 candidates and a training-only rule that picks one per fold. That
 chose a different mix in each fold, and the mix did worse (below). The pool of all 25
 models needs no selection and was best on every test, so it is recommended. That choice
 was made after seeing the held-out results and needs a new specimen to confirm; v1 is the
-only pre-registered method.
+only pre-registered method. Adding v4 B behind the pool (v6) was tested under a plan written
+first and not adopted: it stopped wrongly on other microscopes (section v6).
 
 12 held-out regions (3 specimen-held-out folds), MAE in percentage points (for the stop
 rule: of the accepted regions, averaged per specimen and then over specimens), cost per
@@ -110,6 +111,7 @@ v1 and v2 use their own stop rules, the ensembles the v4 decision layer (λ = 0.
 | v4 C (v4's pick) | 11.9 / 5.7 / 5.0 | 0 / 0 | 5 / 0 | 1.6× | 11 / 12 | 47 / 11, 3 / 3 |
 | v5 planned pick | 8.9 / 7.9 / 11.2 | 2 / 1 | 6 / 0 | 1.3× | 11 / 11 | 47 / 16, 8 / 3 |
 | v5 pool of 25 (final) | 8.6 / 4.3 / 6.2 | 3 / 0 | 6 / 0 | 1.4× | 11 / 11 | 46 / 0, 18 / 0 |
+| v6: pool, then v4 B checked | – | 4 / 0 | 7 / 0 | 1.5× | – | 60 / 3, 21 / 0 |
 
 ![Every version against the ideal](solution/results_v5/figures/versions_vs_ideal.png)
 
@@ -120,8 +122,10 @@ v1 and v2 use their own stop rules, the ensembles the v4 decision layer (λ = 0.
    specimens, the bias between specimens (fitted up to 5.8 pp) cannot be pinned down, so the
    rule stays cautious. More specimens would close this gap; more images would not.
 2. **Accepting more is not the goal; staying right on unseen images is.** v4 B accepts the
-   most at 10 pp on the 12 regions (9, none wrong) but stops wrongly on 8 of 61 accepted
-   images from other microscopes. The pool accepts 6 and makes no wrong stop there.
+   most at 10 pp on the 12 regions (9, none wrong; 7 in an identical rerun) but stops
+   wrongly on 8 of 61 accepted images from other microscopes. The pool accepts 6 and makes
+   no wrong stop there. v6, which adds v4 B behind the pool, accepts one more region at each
+   tolerance but stops wrongly on 3 of 60 there, so the pool stays the recommendation.
 3. **Each version moved toward the ideal.** v1 and v2 walked through all views (44–46×
    cost) and still stopped wrongly at 10 pp. The v4 decision layer brought the cost to about
    1.5× without wrong stops at 10 pp. The pool made 5 pp reachable. The v3 ensemble (more
@@ -372,6 +376,49 @@ v4 decision layer at λ = 0.01; last column: 125 new-microscope acquisition grou
    the new microscopes from 11 to 5 at 10 pp and the switch's from 8 to 5. The pool has
    none to remove.
 
+## v6: v4 B combined with the pool (post-hoc, plan written first)
+
+v4 B has the sharpest BSE-low estimate and accepted the most regions at 10 pp; the pool
+is the only rule with no wrong stop on other microscopes. v6 asked whether one rule can
+keep both. Planned in `solution/V6_PLAN.md` (committed before any v6 number); computed
+from the existing runs on a CPU (`solution/combine_v6.py`). B-check: B's estimate with
+uncertainty sqrt(u_B² + (f_B − f_O)²), where f_O is the mean of the 20 models of the other
+arms. B-spread: B's estimate with the pool's spread. "pool → X": the pool's rule first, X
+only where the pool abstains. The training rows pick the rule (the decision layer's own
+loss, 1 per wrong stop and 0.2 per abstention, cross-validated between the two training
+specimens of each fold); it must beat the pool by more than one abstention.
+
+| Rule | Training loss | 12 regions, 5 / 7.5 / 10 pp: accepted / wrong | Cost at 10 pp | Other microscopes, 10 / 7.5 / 5 pp |
+|---|---:|---|---:|---|
+| pool (v5) | 10.8 | 3 / 0, 4 / 0, 6 / 0 | 1.4× | 46 / 0, 29 / 1, 18 / 0 |
+| B-check | 10.8 | 3 / 0, 6 / 0, 7 / 0 | 1.5× | 52 / **4**, 34 / 0, 13 / 0 |
+| B-spread | 12.6 | 0 / 0, 3 / 0, 6 / 0 | 1.6× | 29 / 0, 15 / 0, 0 / 0 |
+| **pool → B-check (selected)** | **9.6** | **4 / 0, 6 / 0, 7 / 0** | 1.5× | 60 / **3**, 39 / 1, 21 / 0 |
+| pool → B-spread | 10.4 | 3 / 0, 4 / 0, 6 / 0 | 1.4× | 46 / 0, 29 / 1, 18 / 0 |
+| v4 B alone (reruns, reference) | – | 0 / 0, 6 / 0, 7 / 0 | 1.3× | 61 / **8**, 52 / **5**, 0 / 0 |
+
+1. **On the 12 held-out regions the combination helps.** The training rows chose pool →
+   B-check (loss 9.6 against 10.8). It accepts one or two more regions at every tolerance
+   (4, 6, 7 against 3, 4, 6), none wrong, for 1.5× instead of 1.4×.
+2. **On other microscopes it does not hold.** It accepts more there too (60 against 46 at
+   10 pp), but 3 are wrong, with errors of 10.4–16.1 pp. The plan keeps the pool unless v6
+   is at least as safe on both tests, so **the v5 pool stays the recommended method**.
+3. **Why: agreeing averages are not evidence.** In all three wrong stops, B and the other
+   20 models agree on the mean (62.0 against 61.1 pp, 31.4 against 31.7, 59.2 against 55.6)
+   while both are 10–16 pp off; the individual models scatter widely (pool spread 10–15 pp),
+   which is why the pool abstained. B-check sees only the gap between the two means and B's
+   own seed spread. Using the pool's spread instead (B-spread) makes no wrong stop anywhere
+   but accepts fewer regions than the pool, and behind the pool it adds nothing
+   (`solution/results_v6/instrument_wrong_stops_v6.csv`).
+4. **B's extra coverage is partly run-to-run variation.** v4 B's first runs accepted 9
+   regions at 10 pp; a rerun with the same seeds and settings (GPU nondeterminism only)
+   accepts 7. The B in the pool and in v6 is the rerun.
+5. At 5 pp the combination was no less safe on either test (4 / 0 and 21 / 0 against
+   3 / 0 and 18 / 0). Choosing a rule per tolerance after seeing both tests is the kind of
+   selection we avoid, so this is noted, not adopted.
+6. **Fresh seeds.** Five new seeds each of arms B and E (seeds 5–9) are training on the
+   GPU cluster; the selected rule will be re-run on them unchanged and reported here.
+
 ## Honesty notes
 
 - v1 is the pre-registered method; its result is negative and is reported unchanged.
@@ -405,6 +452,10 @@ v4 decision layer at λ = 0.01; last column: 125 new-microscope acquisition grou
   is **not** what the planned rule picked: it was chosen after seeing every candidate's
   held-out and new-microscope results, so the new-microscope test no longer counts as an
   independent check of it. The leave-one-arm-out pools are exploratory.
+- v6 is post-hoc: designed after the v4 B and v5 results were seen. Its candidates,
+  selection rule, decision rule and replication were committed (`V6_PLAN.md`) before
+  `combine_v6.py` was written or run; nothing was changed after its first output. The
+  diagnosis of its wrong stops was made afterwards and changed no rule.
 - The DINOv2 transformer stands in for an SEM foundation model (Ahmed et al. 2026) whose
   weights are not public; its pretraining images are natural photographs, not SEM.
 - Real instrument time is not recorded in the dataset (PNG images; metadata gives
@@ -482,6 +533,7 @@ done
 python instruments_v4.py results_v4/instrument_runs/inst_v4C_s[0-4] --out results_v4/instruments --tag C
 python cost_sensitivity_v4.py results_v4/runs/v4C_s[0-4] --out results_v4/cost_sensitivity
 python combine_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
+python combine_v6.py --out results_v6        # v6: v4 B with the pool (CPU, about 4 min)
 python pool_robustness_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
 POOL="results_v4/instrument_runs/inst_v4[BC]_s[0-4] results_v5/runs/v5[DEF]_s[0-4]"
 python decision_v4.py $POOL --out results_v5/pool --tag v5pool
@@ -521,6 +573,9 @@ account and the Python environment in them before use.
 | `solution/V5_PLAN.md` | v5 arms, candidates, selection rule and the guard amendment, written before the runs |
 | `solution/v5_models.py` | DINOv2 ViT-B/14 encoder in the v4 U-Net decoder |
 | `solution/combine_v5.py` | v5 candidates, per-fold selection, decision layer, controls, instrument test |
+| `solution/V6_PLAN.md` | v6 candidates (v4 B with the pool), selection rule, replication, written before any v6 number |
+| `solution/combine_v6.py` | v6 candidates, training-row selection, held-out and instrument tests (`results_v6/`) |
+| `solution/hprc/run_v6_seeds.slurm` | fresh seeds 5–9 of arms B and E for the v6 replication |
 | `solution/pool_robustness_v5.py` | leave-one-arm-out pools (exploratory) |
 | `solution/figure_v5.py` | v5 error–cost and new-microscope figures |
 | `solution/compare_versions.py` | every version against the ideal and an oracle (`results_v5/compare/`) |

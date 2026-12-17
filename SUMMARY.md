@@ -77,11 +77,11 @@ bias between specimens. Every version is compared in the README.
    by view set, and v5's own selection rule: choosing per fold from two training specimens
    picked the area-fraction arms, which then made a wrong stop at 5 pp and 16 on the other
    microscopes. v4's recommended arm C failed its pre-registered other-microscope test (77 %
-   of accepts within 10 pp, bar 80 %). 
+   of accepts within 10 pp, bar 80 %). Adding v4 B behind the pool (v6, plan written first) accepted one more region per tolerance on the 12, but stopped wrongly on 3 of 60 on other microscopes: the models agreed on a wrong mean while scattering widely. 
 
 ## Limits and honesty
 
-v1 was frozen before any held-out result and is reported unchanged. v2–v5 were designed
+v1 was frozen before any held-out result and is reported unchanged. v2–v6 were designed
 after seeing held-out results; each version's plan was committed before its runs and every
 candidate is reported. The v5 pool is **not** what v5's planned rule picked: it was chosen
 after seeing all results, so it needs a new specimen to confirm. No held-out label enters

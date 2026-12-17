@@ -443,5 +443,37 @@
     0
    ]
   }
+ },
+ "v6: pool, then v4 B checked": {
+  "stop": {
+   "5": {
+    "accepted": 4,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 1.62,
+    "cost_x": 1.5
+   },
+   "7.5": {
+    "accepted": 6,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 1.9,
+    "cost_x": 1.5
+   },
+   "10": {
+    "accepted": 7,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 2.8,
+    "cost_x": 1.5
+   }
+  },
+  "other_microscopes": {
+   "10": [
+    60,
+    3
+   ],
+   "5": [
+    21,
+    0
+   ]
+  }
  }
 }

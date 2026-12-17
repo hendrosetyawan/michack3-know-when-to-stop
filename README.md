@@ -33,10 +33,11 @@ models needs no selection and was best on every test, so it is recommended. That
 was made after seeing the held-out results and needs a new specimen to confirm; v1 is the
 only pre-registered method. Adding v4 B behind the pool (v6), and training v4 B to 25
 seeds and using it alone, inside the pool or behind it (v7), and test-time BatchNorm
-adaptation (v8) and a calibration correction for two training specimens (v9) were tested
-under plans written first and not adopted: the rules that let B decide and the adapted
-models stopped wrongly on other microscopes, the 45-model pool accepted fewer, and the
-correction was safe but accepted no more of the 12 (sections v6 to v9).
+adaptation (v8), a calibration correction for two training specimens (v9) and reading
+the fraction as mean(p) (v10) were tested under plans written first and not adopted: the
+rules that let B decide, the adapted models and the soft reading stopped wrongly, the
+45-model pool accepted fewer, and the correction was safe but accepted no more of the 12
+(sections v6 to v10).
 
 12 held-out regions (3 specimen-held-out folds), MAE in percentage points (for the stop
 rule: of the accepted regions, averaged per specimen and then over specimens), cost per
@@ -128,6 +129,7 @@ v1 and v2 use their own stop rules, the ensembles the v4 decision layer (λ = 0.
 | v7: pool, then 25-seed B checked | – | 4 / 0 | 6 / 0 | 1.4× | – | 54 / 2, 20 / 0 |
 | v8: pool, BatchNorm adapted (BN-16) | 6.1 / 3.8 / 4.0 | 0 / 0 | 6 / 0 | 1.7× | – | 44 / 2, 0 / 0 |
 | v9: pool, bias for 2 specimens (pool-k) | – | 3 / 0 | 6 / 0 | 1.4× | – | 48 / 0, 18 / 0 |
+| v10: pool, soft fraction mean(p) | 9.3 / 4.9 / 6.1 | 4 / 0 | 5 / 1 | 1.3× | – | 39 / 1, 15 / 0 |
 
 ![Every version against the ideal](solution/results_v5/figures/versions_vs_ideal.png)
 
@@ -627,6 +629,35 @@ single-specimen pools). `solution/combine_v9.py`, results in `solution/results_v
    symmetric offset between specimens, so a 13 % smaller bias (5.8 to 5.0 pp) cannot lift
    P(good) to 0.8 at 5 pp there.
 
+## v10: reading the fraction from the probabilities (post-hoc, plan written first)
+
+Planned in `solution/V10_PLAN.md` (committed with the code before any v10 run). Every
+model reads a view set's fraction as the share of pixels whose TTA-averaged probability
+exceeds 0.5. The soft reading, mean(p), is what arms D and F are trained on (their
+area-fraction loss uses it), and it might swing less where many pixels sit near 0.5.
+`evaluate_v3.py --alt-soft` records both readings from the same prediction. 35 new runs on
+Grace (`solution/hprc/run_v10_soft.slurm`: the five arms × seeds 0–4, plus arms B and E
+seeds 5–9 for the replication), computed by `solution/combine_v10.py`.
+
+| Reading | Training loss | 12 regions, 5 / 7.5 / 10 pp | Cost at 10 pp | Other microscopes, 10 / 7.5 / 5 pp | MAE: BSE low / + SE low / all four |
+|---|---:|---|---:|---|---|
+| plain (the v5 reading, new runs) | 14.0 | 2 / 0, 4 / 0, 5 / 0 | 1.58× | 41 / 0, 26 / 0, 14 / 0 | 8.2 / 4.4 / 6.0 |
+| soft, mean(p) | 14.0 | 4 / 0, 4 / 0, 5 / **1** | 1.33× | 39 / **1**, 26 / **1**, 15 / 0 | 9.3 / 4.9 / 6.1 |
+| replication: plain | – | 3 / 0, 4 / 0, 5 / 0 | 1.42× | 42 / 0, 22 / 0, 12 / 0 | 7.9 / 4.1 / 6.7 |
+| replication: soft | – | 4 / 0, 5 / 0, 5 / **1** | 1.33× | 40 / **2**, 27 / **1**, 17 / 0 | 9.3 / 4.7 / 6.7 |
+
+1. **Not selected.** The training-row loss ties (14.0 each), so the plan keeps the plain
+   reading. On training rows the soft reading accepts more at 7.5 pp but stops wrongly
+   more often there (3 against 1).
+2. **The held-out tests agree.** The soft reading certifies more regions at 5 pp (all four
+   Q980_0h_WC regions against two or three) but is less accurate and stops wrongly. Every
+   wrong stop, in both seed sets, is one region: Q980_0h_WC_Overview_Nital, accepted at
+   10 pp with BSE low alone at 32.4 % against 21.8 %, and the same region on other
+   microscopes (32–33 % against 22.2 %). The models agree on that overestimate, so their
+   spread gives no warning. Thresholding at 0.5 is the safer reading.
+3. **The plain reading of these runs**, another fresh retrain of the v5 pool, again makes
+   no wrong stop on the 12 regions or on other microscopes, in both seed sets.
+
 ## Honesty notes
 
 - v1 is the pre-registered method; its result is negative and is reported unchanged.
@@ -678,6 +709,9 @@ single-specimen pools). `solution/combine_v9.py`, results in `solution/results_v
 - v9 is post-hoc: the idea came from the v5–v8 diagnosis of the Q980_9h_AC fold. The factor
   √(3/4) follows from the stated model and was fixed with the code before any v9 number;
   no other factor was computed.
+- v10 is post-hoc: the plan and code were committed before any v10 run. A code check ran
+  `combine_v10.py` on the v8 runs (which have no soft reading) and reproduced v8's plain
+  pool; it computed no v10 number. The diagnosis in finding 2 was made afterwards.
 - The DINOv2 transformer stands in for an SEM foundation model (Ahmed et al. 2026) whose
   weights are not public; its pretraining images are natural photographs, not SEM.
 - Real instrument time is not recorded in the dataset (PNG images; metadata gives
@@ -769,6 +803,9 @@ python screen_v8.py --out results_v8        # v8 screen: training rows only
 python combine_v8.py --out results_v8        # v8: test-time BatchNorm adaptation (CPU, about 5 min)
 python combine_v8.py --out results_v8/replication --seeds-be 5-9 --replication
 python combine_v9.py --out results_v9        # v9: calibration for two training specimens (CPU)
+# v10 runs: the five v5 arm commands above with --alt-soft --out results_v10/runs/v10soft_<arm>_s<seed>
+python combine_v10.py --out results_v10      # v10: soft fraction mean(p) (CPU, about 5 min)
+python combine_v10.py --out results_v10/replication --seeds-be 5-9 --replication
 python pool_robustness_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
 POOL="results_v4/instrument_runs/inst_v4[BC]_s[0-4] results_v5/runs/v5[DEF]_s[0-4]"
 python decision_v4.py $POOL --out results_v5/pool --tag v5pool
@@ -820,6 +857,9 @@ account and the Python environment in them before use.
 | `solution/hprc/run_v8_bn.slurm` | the five arms with `--bn-adapt 0,16` (seeds 0–4; B and E 5–9 for the replication) |
 | `solution/V9_PLAN.md` | v9 calibration correction for two training specimens, written before any v9 number |
 | `solution/combine_v9.py` | v9 pool-k on the v5 runs and two replications, with the assumption check (`results_v9/`) |
+| `solution/V10_PLAN.md` | v10 soft fraction mean(p) against the thresholded mask, written before any v10 run |
+| `solution/combine_v10.py` | v10 readings, training-row selection, held-out and instrument tests (`results_v10/`) |
+| `solution/hprc/run_v10_soft.slurm` | the five arms with `--alt-soft` (seeds 0–4; B and E 5–9 for the replication) |
 | `solution/pool_robustness_v5.py` | leave-one-arm-out pools (exploratory) |
 | `solution/figure_v5.py` | v5 error–cost and new-microscope figures |
 | `solution/compare_versions.py` | every version against the ideal and an oracle (`results_v5/compare/`) |

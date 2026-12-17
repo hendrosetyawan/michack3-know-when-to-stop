@@ -650,5 +650,42 @@
     0
    ]
   }
+ },
+ "v10: pool, soft fraction mean(p)": {
+  "stop": {
+   "5": {
+    "accepted": 4,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 2.5,
+    "cost_x": 1.5
+   },
+   "7.5": {
+    "accepted": 4,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 3.79,
+    "cost_x": 1.42
+   },
+   "10": {
+    "accepted": 5,
+    "wrong": 1,
+    "mae_accepted_mean_over_regions": 4.85,
+    "cost_x": 1.33
+   }
+  },
+  "other_microscopes": {
+   "10": [
+    39,
+    1
+   ],
+   "5": [
+    15,
+    0
+   ]
+  },
+  "mae": {
+   "BL": 9.28,
+   "BL+SL": 4.93,
+   "all4": 6.13
+  }
  }
 }

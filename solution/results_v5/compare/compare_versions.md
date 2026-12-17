@@ -16,3 +16,4 @@
 | v7: pool, then 25-seed B checked | – | 4 / 0 | 6 / 0 | 1.4× | – | 54 / 2, 20 / 0 |
 | v8: pool, BatchNorm adapted (BN-16) | 6.1 / 3.8 / 4.0 | 0 / 0 | 6 / 0 | 1.7× | – | 44 / 2, 0 / 0 |
 | v9: pool, bias for 2 specimens (pool-k) | – | 3 / 0 | 6 / 0 | 1.4× | – | 48 / 0, 18 / 0 |
+| v10: pool, soft fraction mean(p) | 9.3 / 4.9 / 6.1 | 4 / 0 | 5 / 1 | 1.3× | – | 39 / 1, 15 / 0 |

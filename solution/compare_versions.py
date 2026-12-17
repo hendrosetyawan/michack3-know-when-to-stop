@@ -18,7 +18,7 @@ import pandas as pd
 BASE = 419430.4  # mean cost of one BSE-low image over the 12 regions
 TOLS = (5.0, 7.5, 10.0)
 BL, SL, ALL4 = "bse_low", "bse_low+se_low", "bse_low+bse_high+se_low+se_high"
-R4, R5, R6, R7, R8, R9 = (Path(f"results_v{i}") for i in (4, 5, 6, 7, 8, 9))
+R4, R5, R6, R7, R8, R9, R10 = (Path(f"results_v{i}") for i in (4, 5, 6, 7, 8, 9, 10))
 FINAL = "v5 pool of 25 (final)"
 
 VERSIONS = [  # name, fixed per-view-set rows, stop-rule rows, kind
@@ -37,6 +37,7 @@ VERSIONS = [  # name, fixed per-view-set rows, stop-rule rows, kind
     ("v7: pool, then 25-seed B checked", None, R7 / "heldout_rows_v7.csv", "rule:pool -> B25-check"),
     ("v8: pool, BatchNorm adapted (BN-16)", None, R8 / "heldout_rows_v8.csv", "rule:pool-BN-16"),  # V8_PLAN.md
     ("v9: pool, bias for 2 specimens (pool-k)", None, R9 / "heldout_rows_v9.csv", "rule:pool-k"),  # V9_PLAN.md
+    ("v10: pool, soft fraction mean(p)", None, R10 / "heldout_rows_v10.csv", "rule:pool-soft"),  # V10_PLAN.md
 ]
 INSTRUMENTS = {"v4 B": "B", "v4 C (v4's pick)": "C", "v5 planned pick": "selected", "v5 pool of 25 (final)": "pool(B,C,D,E,F)"}
 
@@ -128,7 +129,7 @@ def figure(out):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     names = list(out)[::-1]
-    fig, axs = plt.subplots(1, 2, figsize=(7.4, 5.3), sharey=True)
+    fig, axs = plt.subplots(1, 2, figsize=(7.4, 5.6), sharey=True)
     for ax, t in zip(axs, ("5", "10")):
         for y, n in enumerate(names):
             st = out[n]["stop"][t]
@@ -160,9 +161,9 @@ def figure(out):
     fig.text(0.5, 0.085, f"Same specimen on other microscopes and voltages, 10 pp, accepted / wrong: v5 pool {om[FINAL]}; "
              f"v6 {om['v6: pool, then v4 B checked']}; v7: B-25 {om['v7: v4 B with 25 seeds']}, 45-model pool "
              f"{om['v7: pool with 25-seed B (45)']},\npool then B-25 {om['v7: pool, then 25-seed B checked']}; "
-             f"v8 BN-16 {om['v8: pool, BatchNorm adapted (BN-16)']}; v9 pool-k {om['v9: pool, bias for 2 specimens (pool-k)']}. v4 B: first runs; an identical rerun accepts 7 / 0 at 10 pp.",
+             f"v8 BN-16 {om['v8: pool, BatchNorm adapted (BN-16)']}; v9 pool-k {om['v9: pool, bias for 2 specimens (pool-k)']}; v10 soft {om['v10: pool, soft fraction mean(p)']}.\nv4 B: first runs; an identical rerun accepts 7 / 0 at 10 pp.",
              ha="center", va="center", fontsize=7, color="#444444")
-    plt.tight_layout(rect=(0, 0.115, 1, 1))
+    plt.tight_layout(rect=(0, 0.125, 1, 1))
     fig.savefig(R5 / "figures/versions_vs_ideal.png", dpi=200, facecolor="white")
 
 

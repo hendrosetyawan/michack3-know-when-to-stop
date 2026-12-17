@@ -687,5 +687,79 @@
    "BL+SL": 4.93,
    "all4": 6.13
   }
+ },
+ "v11: v4 B, BatchNorm adapted (pick)": {
+  "stop": {
+   "5": {
+    "accepted": 3,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 1.63,
+    "cost_x": 1.33
+   },
+   "7.5": {
+    "accepted": 9,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 2.9,
+    "cost_x": 1.33
+   },
+   "10": {
+    "accepted": 9,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 2.9,
+    "cost_x": 1.33
+   }
+  },
+  "other_microscopes": {
+   "10": [
+    87,
+    9
+   ],
+   "5": [
+    28,
+    2
+   ]
+  },
+  "mae": {
+   "BL": 3.63,
+   "BL+SL": 4.36,
+   "all4": 4.67
+  }
+ },
+ "v11: pool with B shift-augmented": {
+  "stop": {
+   "5": {
+    "accepted": 4,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 1.92,
+    "cost_x": 1.5
+   },
+   "7.5": {
+    "accepted": 4,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 2.34,
+    "cost_x": 1.42
+   },
+   "10": {
+    "accepted": 6,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 2.98,
+    "cost_x": 1.42
+   }
+  },
+  "other_microscopes": {
+   "10": [
+    51,
+    0
+   ],
+   "5": [
+    21,
+    1
+   ]
+  },
+  "mae": {
+   "BL": 8.84,
+   "BL+SL": 3.45,
+   "all4": 8.58
+  }
  }
 }

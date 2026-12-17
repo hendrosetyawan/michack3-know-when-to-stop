@@ -77,11 +77,11 @@ bias between specimens. Every version is compared in the README.
    by view set, and v5's own selection rule: choosing per fold from two training specimens
    picked the area-fraction arms, which then made a wrong stop at 5 pp and 16 on the other
    microscopes. v4's recommended arm C failed its pre-registered other-microscope test (77 %
-   of accepts within 10 pp, bar 80 %). Letting v4 B decide after the pool (v6) or with 25 seeds (v7) accepted up to one more region per tolerance on the 12 but stopped wrongly on other microscopes: B's errors are a shared bias, not seed noise (25- and 5-seed means within 0.7 pp on every wrong stop). BatchNorm adaptation (v8) measured best (3.8 pp) but certified fewer and stopped wrongly; a calibration fix for two training specimens (v9) gained nothing; reading mean(p) instead of the mask (v10) stopped wrongly.
+   of accepts within 10 pp, bar 80 %). Letting v4 B decide after the pool (v6) or with 25 seeds (v7) accepted up to one more region per tolerance on the 12 but stopped wrongly on other microscopes: B's errors are a shared bias, not seed noise (25- and 5-seed means within 0.7 pp on every wrong stop). BatchNorm adaptation (v8), the soft fraction mean(p) (v10) and improved versions of v4 B (v11) stopped wrongly; a calibration fix for two training specimens (v9) gained nothing.
 
 ## Limits and honesty
 
-v1 was frozen before any held-out result and is reported unchanged. v2–v10 were designed
+v1 was frozen before any held-out result and is reported unchanged. v2–v11 were designed
 after seeing held-out results; each version's plan was committed before its runs and every
 candidate is reported. The v5 pool is **not** what v5's planned rule picked: it was chosen
 after seeing all results, so it needs a new specimen to confirm. No held-out label enters

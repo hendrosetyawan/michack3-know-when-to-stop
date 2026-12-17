@@ -94,3 +94,22 @@ the 8 view subsets, λ = 0.01 as the headline.
 `combine_v5.py` was tested on the original v4 runs (arm A standing in for a v5 arm)
 before this file was committed. That test printed held-out numbers for pool(B, C) and
 switch built from the v4 runs. Nothing above was changed after that test.
+
+## Amendment (2026-12-17 ~00:10 CST, after the instrument test of B and C, before any v5 result)
+
+The instrument test (`V4_INSTRUMENT_PLAN.md`) failed for arm C: on new microscopes 11 of
+47 accepted groups were more than 10 pp off. The worst ones share one mechanism: with
+BSE low alone on an unfamiliar microscope, all five seeds agree on an all-or-nothing
+mask (about 99 % carbide on the Zeiss Gemini, 0 % on the VEGA3), so the seed spread is at
+its floor and the rule accepts. Added, and reported **next to** the planned results, not
+instead of them:
+
+- **Plausibility guard.** An accepted estimate below 2 % or above 98 % carbide is turned
+  into an abstention. No region of this alloy is free of carbide or all carbide (the 12
+  references span 19–62 %), so such an estimate is a failed segmentation. The thresholds
+  are physical, not fitted. Because it was designed after seeing the instrument test,
+  the guard is post-hoc for that test; the selected candidate is chosen without it.
+- Code test of the guard: `combine_v5.py` was run on the B and C reruns. That run also
+  wrote pool(B, C) and switch results to disk; only arm C's instrument numbers were
+  displayed (10 pp: 47 accepted, 11 wrong without the guard; 41 and 5 with it), and the
+  output was deleted unread.

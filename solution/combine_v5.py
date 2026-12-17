@@ -24,6 +24,7 @@ ARMS = {"B": "inst_v4B", "C": "inst_v4C", "D": "v5D", "E": "v5E", "F": "v5F"}
 POOLS = {"pool(B,C)": "BC", "pool(D,F)": "DF", "pool(B,C,D,E,F)": "BCDEF"}
 FIXED = ("bse_low", "bse_low+se_low", D.ALL4)
 LAM, TIE = 0.01, 0.05
+GUARD = (2.0, 98.0)  # amendment: accepted estimates outside 2-98 % carbide -> abstain
 N_DRAWS = 2000
 
 
@@ -104,7 +105,8 @@ def evaluate(cand, folds):
                 vs, acc, cost, trace = D.dp_policy(tab, model, ratios, tol, LAM)
                 pol.append(dict(fold=fold, roi=roi, tol=tol, views=vs, accepted=acc,
                                 cost_x=cost / tab[D.BL]["cost"], p_good=trace[-1]["p_good"],
-                                error_pp=abs(tab[vs]["f"] - tab[vs]["ref"])))
+                                error_pp=abs(tab[vs]["f"] - tab[vs]["ref"]), estimate=tab[vs]["f"],
+                                accepted_guard=acc and GUARD[0] <= tab[vs]["f"] <= GUARD[1]))
     return fixed, pol
 
 
@@ -130,7 +132,9 @@ def summarize(fixed, pol, tau):
             wrong_share=round(sum(r["error_pp"] > tol for r in acc) / len(acc), 3) if acc else None,
             mae_accepted_macro=round(D.macro(by), 2) if acc else None,
             mean_cost_x=round(float(np.mean([r["cost_x"] for r in P])), 2),
-            accepted_rois=sorted(r["roi"] for r in acc))
+            accepted_rois=sorted(r["roi"] for r in acc),
+            guard_accepted=sum(r["accepted_guard"] for r in P),
+            guard_wrong=int(sum(r["accepted_guard"] and r["error_pp"] > tol for r in P)))
     return out
 
 
@@ -183,7 +187,8 @@ def instruments(cand, folds, groups):
                     vs, acc, cost, trace = I.dp_avail(tab, model, ratios, tol, LAM)
                     P.append(dict(sem=info["sem"], tol=tol, accepted=acc,
                                   error_pp=abs(tab[vs]["f"] - tab[vs]["ref"]),
-                                  cost_x=cost / tab[D.BL]["cost"]))
+                                  cost_x=cost / tab[D.BL]["cost"],
+                                  guard_ok=GUARD[0] <= tab[vs]["f"] <= GUARD[1]))
         if not F:
             continue
         o = dict(groups=len(P) // len(D.TOLS),
@@ -194,6 +199,12 @@ def instruments(cand, folds, groups):
                                 for s in sorted({r["sem"] for r in F})})
         for tol in D.TOLS:
             o[f"stop@{tol:g}"] = I.summarize([r for r in P if r["tol"] == tol], tol)
+            o[f"stop@{tol:g}+guard"] = I.summarize([dict(r, accepted=r["accepted"] and r["guard_ok"])
+                                                     for r in P if r["tol"] == tol], tol)
+            o[f"per_sem_stop@{tol:g}+guard"] = {
+                s: I.summarize([dict(r, accepted=r["accepted"] and r["guard_ok"]) for r in P
+                                if r["tol"] == tol and r["sem"] == s], tol)
+                for s in sorted({r["sem"] for r in P})}
         out[variant] = o
     return out
 
@@ -268,7 +279,7 @@ def main():
     rng = np.random.default_rng(0)
     res["random_targeting"] = {k: random_targeting(C[k], rows_out[k][1], folds, rng)
                                for k in ("selected", "C")}
-    res["instrument_test"] = {k: instruments(C[k], folds, groups) for k in ("selected", "C", "B")}
+    res["instrument_test"] = {k: instruments(C[k], folds, groups) for k in C}
     res["metadata_exploratory"] = metadata(sel, folds)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "combine_v5.json").write_text(json.dumps(res, indent=1, default=float) + "\n")
@@ -291,8 +302,8 @@ def main():
                     f"{s['spearman_u_vs_error']} |\n")
     print(open(a.out / "candidates_v5.md").read())
     print("chosen per fold:", chosen)
-    print(json.dumps({k: res["candidates"][k]["stop"] for k in ("selected",)}, indent=1))
-    print(json.dumps(res["random_targeting"], indent=1))
+    print(json.dumps({k: res["candidates"][k]["stop"] for k in ("selected",)}, indent=1, default=float))
+    print(json.dumps(res["random_targeting"], indent=1, default=float))
 
 
 if __name__ == "__main__":

@@ -33,6 +33,7 @@ import torch
 import torch.nn.functional as F
 
 import v2_unet as V2
+import v4_encoders as V4
 from evaluate import SEEDS, SWEEP, TOLERANCE, label_set, simulate
 from know_when_to_stop import START, STARTER, VIEWS, canon, cost_of, view_sets
 from reliable_sem.benchmark import summarize
@@ -41,6 +42,9 @@ from reliable_sem.core import Dataset, iou
 if torch.cuda.is_available():
     V2.DEV = torch.device("cuda")
 CROP = V2.CROP
+# v4 options (V4_PLAN.md); the defaults reproduce v2/v3 exactly, random draws included.
+CFG = dict(arch="scratch", weights=None, shift=False)
+ENC_LR, NEW_LR = 1e-4, 1e-3  # pretrained encoder / new first conv + decoder
 
 
 def log(msg, t0=[time.time()]):
@@ -56,9 +60,17 @@ def train_items(items, seed, iters, log=None):
     before the 8-channel input is built (full frames would be slow otherwise)."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
-    model = V2.UNet().to(V2.DEV)
-    opt = torch.optim.AdamW(model.parameters(), V2.LR, weight_decay=1e-4)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, V2.LR, total_steps=iters, pct_start=0.1)
+    if CFG["arch"] == "scratch":
+        model = V2.UNet().to(V2.DEV)
+        opt = torch.optim.AdamW(model.parameters(), V2.LR, weight_decay=1e-4)
+        max_lr = V2.LR
+    else:
+        model = V4.PretrainedUNet(CFG["weights"]).to(V2.DEV)
+        opt = torch.optim.AdamW([{"params": list(model.encoder_parameters())},
+                                 {"params": list(model.new_parameters())}],
+                                ENC_LR, weight_decay=1e-4)
+        max_lr = [ENC_LR, NEW_LR]
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr, total_steps=iters, pct_start=0.1)
     others = [v for v in VIEWS if v != START]
     t0 = time.time()
     for it in range(iters):
@@ -68,15 +80,21 @@ def train_items(items, seed, iters, log=None):
             keep = {START} | {v for v in others if v in views and rng.random() < 0.5}
             lab = label[rows]
             h, w = lab.shape
-            r0, c0 = rng.integers(0, h - CROP + 1), rng.integers(0, w - CROP + 1)
-            win = np.s_[r0:r0 + CROP, c0:c0 + CROP]
+            S = V4.scale_window(h, w, CROP, rng) if CFG["shift"] else CROP
+            r0, c0 = rng.integers(0, h - S + 1), rng.integers(0, w - S + 1)
+            win = np.s_[r0:r0 + S, c0:c0 + S]
             x = V2.make_input({v: views[v][rows][win] for v in keep})
             y = lab[win].astype(np.float32)
+            if S != CROP:
+                x, y = V4.resize_to(x, y, CROP)
             k = rng.integers(4)
             x, y = np.rot90(x, k, (1, 2)), np.rot90(y, k)
             if rng.random() < 0.5:
                 x, y = x[:, :, ::-1], y[:, ::-1]
-            xb.append(V2.augment(np.ascontiguousarray(x), rng))
+            x = V2.augment(np.ascontiguousarray(x), rng)
+            if CFG["shift"]:
+                x = V4.randconv(x, rng)
+            xb.append(x)
             yb.append(np.ascontiguousarray(y))
         x = torch.from_numpy(np.stack(xb)).to(V2.DEV)
         y = torch.from_numpy(np.stack(yb))[:, None].to(V2.DEV)
@@ -212,11 +230,17 @@ def main():
     p.add_argument("--iters", type=int, default=V2.ITERS)
     p.add_argument("--extras", type=Path, help="prepare_full.py output (v3)")
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--arch", choices=["scratch", "resnet50"], default="scratch",
+                   help="v4: resnet50 = MicroNet-pretrained ResNet-50 encoder (--weights)")
+    p.add_argument("--weights", help="v4: encoder state dict (.pth)")
+    p.add_argument("--shift", action="store_true", help="v4: RandConv + scale augmentation")
     a = p.parse_args()
+    assert (a.arch == "resnet50") == bool(a.weights), "--weights goes with --arch resnet50"
+    CFG.update(arch=a.arch, weights=a.weights, shift=a.shift)
     OUT = a.out
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "masks").mkdir(exist_ok=True)
-    log(f"variant {a.variant} seed {a.seed} iters {a.iters} device {V2.DEV}")
+    log(f"variant {a.variant} seed {a.seed} iters {a.iters} device {V2.DEV} config {CFG}")
     ds = Dataset(STARTER / "data" / "processed")
     Vh = {r["roi"]: {v: V2.prep_view(ds.image(r["roi"], v)) for v in VIEWS}
           for r in ds.regions}
@@ -358,7 +382,9 @@ def main():
                                     "tta", "band", "spread", "iou", "cost")})
         for roi, info in tables.items() for vs, row in info["table"].items()])
     (OUT / "summary.json").write_text(json.dumps(
-        dict(tolerance_pp=TOLERANCE, policies=summary, diagnostics=diagnostics,
+        dict(tolerance_pp=TOLERANCE, config=dict(variant=a.variant, seed=a.seed,
+                                                 iters=a.iters, **CFG),
+             policies=summary, diagnostics=diagnostics,
              replay_traces=replay_rows,
              cost_units="dwell_microseconds_times_registered_crop_pixels; not time or dose"),
         indent=2, default=str) + "\n")

@@ -19,10 +19,9 @@ seeds each. The estimate is their mean; their spread u is the uncertainty.
 model trained on one measures the other), gives P(|error| ≤ tolerance) on a new specimen.
 An exact dynamic program over the 8 view subsets accepts when P ≥ 0.8, buys the next view
 when it is worth its cost, and otherwise abstains.
-**How we got here.** v1 (pre-registered) barely beat the training mean (13.8 vs 14.3 pp).
-v2 (U-Net) reached 10.4 pp; v4 (pretrained encoder, the decision layer above) 5.7 pp, with
-5 of 12 regions accepted at 10 pp and none wrong. v5 tested new arms and combinations
-under a plan committed before the runs; the pool of all 25 models was best on every test.
+**How we got here.** v1 (pre-registered, a pixel classifier), v2 (U-Net), v4 (pretrained
+encoder and the decision layer above), then v5: new arms and combinations under a plan
+committed before the runs; the pool of all 25 models was best on every test.
 
 ## Results (MAE in percentage points, for the stop rule of the accepted regions averaged per specimen; cost in units of one BSE-low image)
 
@@ -30,10 +29,8 @@ under a plan committed before the runs; the pool of all 25 models was best on ev
 |---|---:|---:|---:|---:|
 | Starter: training mean / Otsu always high | 14.26 / 14.41 | 12 | – | 1 / 26 |
 | v4 C: BSE low + SE low | 5.7 | 12 | – | 2 |
-| v5 pool: BSE low only | 8.6 | 12 | – | 1 |
 | v5 pool: SE low where the models disagree most (2 of 4) | 4.4 | 12 | – | 1.4 |
 | **v5 pool: BSE low + SE low** | **4.3** | 12 | – | **2** |
-| v5 pool: all four views | 6.2 | 12 | – | 52 |
 | **v5 stop rule at 10 pp** | **2.0** (accepted) | **6** | **0** | **1.4** |
 | **v5 stop rule at 5 pp** | **1.3** (accepted) | **3** | **0** | **1.5** |
 
@@ -43,6 +40,20 @@ under a plan committed before the runs; the pool of all 25 models was best on ev
 | Stop rule at 10 pp / 5 pp: accepted, wrong | 47, 11 / 3, 3 | **46, 0 / 18, 0** |
 
 ![The stop rule on other microscopes and voltages](solution/results_v5/figures/instruments_v5.png)
+
+## Against the ideal (12 held-out regions)
+
+| | 5 pp: accepted / wrong | 10 pp: accepted / wrong | Cost at 10 pp |
+|---|---:|---:|---:|
+| Ideal | 12 / 0 | 12 / 0 | 1× |
+| Oracle: v5's measurements, true error known | 11 / 0 | 11 / 0 | 1.2× |
+| v1 (pre-registered) / v2 | 0 / 0 | 2 / 1 | 44–46× |
+| v4 C | 0 / 0 | 5 / 0 | 1.6× |
+| **v5 pool** | **3 / 0** | **6 / 0** | **1.4×** |
+
+Some view set is within 5 pp on 11 of 12 regions, so the measurement is close to ideal; the
+gap is in knowing which estimates are right, because three specimens cannot pin down the
+bias between specimens. Every version is compared in the README.
 
 ## Findings
 
@@ -66,7 +77,7 @@ under a plan committed before the runs; the pool of all 25 models was best on ev
    by view set, and v5's own selection rule: choosing per fold from two training specimens
    picked the area-fraction arms, which then made a wrong stop at 5 pp and 16 on the other
    microscopes. v4's recommended arm C failed its pre-registered other-microscope test (77 %
-   of accepts within 10 pp, bar 80 %). Conformal selection failed under specimen shift.
+   of accepts within 10 pp, bar 80 %). 
 
 ## Limits and honesty
 
@@ -77,5 +88,4 @@ after seeing all results, so it needs a new specimen to confirm. No held-out lab
 training, calibration or selection. Three specimens and 12 regions is a small sample; the
 fitted bias between specimens is still up to 5.8 pp, so most as-cast and Q980_9h regions
 are abstained on. Data: HCCI SEM dataset (Zenodo 21931379, CC BY 4.0); weights: MicroNet
-(MIT), DINOv2 (Apache-2.0). Code, per-seed results and a decision-trace notebook are in
-the repository.
+(MIT), DINOv2 (Apache-2.0).

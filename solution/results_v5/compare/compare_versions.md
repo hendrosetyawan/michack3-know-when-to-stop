@@ -1,0 +1,12 @@
+| Version | MAE: BSE low / + SE low / all four | 5 pp: accepted / wrong | 10 pp: accepted / wrong | Cost at 10 pp | Oracle accepts, 5 / 10 pp | Other microscopes, 10 / 5 pp |
+|---|---|---|---|---:|---|---|
+| **Ideal** | 0 / 0 / 0 | 12 / 0 | 12 / 0 | 1× | 12 / 12 | 125 / 0, 125 / 0 |
+| v1, pre-registered | 16.7 / 15.4 / 13.8 | 0 / 0 | 2 / 1 | 45.7× | 4 / 9 | not measured |
+| v2, one run | 25.2 / 10.4 / 10.3 | 0 / 0 | 2 / 1 | 43.7× | 7 / 9 | not measured |
+| v2, 5-seed ensemble | 21.0 / 7.0 / 5.8 | 0 / 0 | 2 / 1 | 1.3× | 10 / 11 | not measured |
+| v3, 5-seed ensemble | 29.4 / 8.7 / 8.4 | 0 / 0 | 5 / 5 | 1.4× | 9 / 11 | not measured |
+| v4 A | 8.7 / 7.5 / 6.8 | 0 / 0 | 5 / 0 | 1.5× | 11 / 11 | not measured |
+| v4 B | 5.0 / 7.4 / 11.0 | 0 / 0 | 9 / 0 | 1.5× | 11 / 11 | 61 / 8, 0 / 0 |
+| v4 C (v4's pick) | 11.9 / 5.7 / 5.0 | 0 / 0 | 5 / 0 | 1.6× | 11 / 12 | 47 / 11, 3 / 3 |
+| v5 planned pick | 8.9 / 7.9 / 11.2 | 2 / 1 | 6 / 0 | 1.3× | 11 / 11 | 47 / 16, 8 / 3 |
+| v5 pool of 25 (final) | 8.6 / 4.3 / 6.2 | 3 / 0 | 6 / 0 | 1.4× | 11 / 11 | 46 / 0, 18 / 0 |

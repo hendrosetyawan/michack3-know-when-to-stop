@@ -89,6 +89,47 @@ The held-out specimen imaged on three other microscopes and on the training micr
 - `solution/decision_trace.ipynb` replays every decision step (views, estimate, u,
   P(good), cost, action) for the pool from the saved results in about 15 s on a CPU.
 
+## All versions against the ideal
+
+The same 12 held-out regions for every version (`solution/compare_versions.py`, from saved
+results). **Ideal**: every region accepted at 5 pp, none wrong, for the price of one BSE-low
+image. **Oracle**: the best a version could do with its own measurements if it knew the true
+error: it accepts a region when any of the 8 view sets is within tolerance, at the cheapest
+such view set. A wrong stop is an accepted estimate whose error exceeds the tolerance in use.
+v1 and v2 use their own stop rules, the ensembles the v4 decision layer (λ = 0.01).
+
+| Version | MAE: BSE low / + SE low / all four | 5 pp: accepted / wrong | 10 pp: accepted / wrong | Cost at 10 pp | Oracle accepts, 5 / 10 pp | Other microscopes, 10 / 5 pp |
+|---|---|---|---|---:|---|---|
+| **Ideal** | 0 / 0 / 0 | 12 / 0 | 12 / 0 | 1× | 12 / 12 | 125 / 0, 125 / 0 |
+| v1, pre-registered | 16.7 / 15.4 / 13.8 | 0 / 0 | 2 / 1 | 45.7× | 4 / 9 | not measured |
+| v2, one run | 25.2 / 10.4 / 10.3 | 0 / 0 | 2 / 1 | 43.7× | 7 / 9 | not measured |
+| v2, 5-seed ensemble | 21.0 / 7.0 / 5.8 | 0 / 0 | 2 / 1 | 1.3× | 10 / 11 | not measured |
+| v3, 5-seed ensemble | 29.4 / 8.7 / 8.4 | 0 / 0 | 5 / 5 | 1.4× | 9 / 11 | not measured |
+| v4 A | 8.7 / 7.5 / 6.8 | 0 / 0 | 5 / 0 | 1.5× | 11 / 11 | not measured |
+| v4 B | 5.0 / 7.4 / 11.0 | 0 / 0 | 9 / 0 | 1.5× | 11 / 11 | 61 / 8, 0 / 0 |
+| v4 C (v4's pick) | 11.9 / 5.7 / 5.0 | 0 / 0 | 5 / 0 | 1.6× | 11 / 12 | 47 / 11, 3 / 3 |
+| v5 planned pick | 8.9 / 7.9 / 11.2 | 2 / 1 | 6 / 0 | 1.3× | 11 / 11 | 47 / 16, 8 / 3 |
+| v5 pool of 25 (final) | 8.6 / 4.3 / 6.2 | 3 / 0 | 6 / 0 | 1.4× | 11 / 11 | 46 / 0, 18 / 0 |
+
+![Every version against the ideal](solution/results_v5/figures/versions_vs_ideal.png)
+
+1. **The measurement is close to ideal; knowing when it is right is not.** With the pool's
+   measurements, some view set is within 5 pp on 11 of 12 regions (the oracle, at 3.4× cost)
+   and within 10 pp on 11 (at 1.2×). The stop rule certifies 3 and 6 of them. The missing
+   step is telling a good estimate from a bad one without the reference: with three
+   specimens, the bias between specimens (fitted up to 5.8 pp) cannot be pinned down, so the
+   rule stays cautious. More specimens would close this gap; more images would not.
+2. **Accepting more is not the goal; staying right on unseen images is.** v4 B accepts the
+   most at 10 pp on the 12 regions (9, none wrong) but stops wrongly on 8 of 61 accepted
+   images from other microscopes. The pool accepts 6 and makes no wrong stop there.
+3. **Each version moved toward the ideal.** v1 and v2 walked through all views (44–46×
+   cost) and still stopped wrongly at 10 pp. The v4 decision layer brought the cost to about
+   1.5× without wrong stops at 10 pp. The pool made 5 pp reachable. The v3 ensemble (more
+   images of the same regions) went the other way: all 5 of its stops at 10 pp were wrong.
+4. The oracle picks the best of 8 view sets with the truth known, so it is an optimistic
+   bound. The v1 and v2 tables further down count wrong stops against 5 pp; here a stop at
+   10 pp is wrong only above 10 pp, which is why v1 shows 1 wrong stop of 2 here.
+
 ## How we got here: v1 and v2, reported in the order they were built
 
 | | v1, pre-registered | v2, post-hoc |
@@ -446,6 +487,8 @@ POOL="results_v4/instrument_runs/inst_v4[BC]_s[0-4] results_v5/runs/v5[DEF]_s[0-
 python decision_v4.py $POOL --out results_v5/pool --tag v5pool
 python controls_v4.py $POOL --out results_v5/pool
 python figure_v5.py
+python decision_v4.py results_v3/runs/v3_s[0-4] --out results_v5/compare/decision_v3_ensemble --tag v3
+python compare_versions.py   # every version against the ideal
 ```
 
 `solution/hprc/` has the Slurm scripts used on a GPU cluster (`run_v4.slurm`,
@@ -480,6 +523,7 @@ account and the Python environment in them before use.
 | `solution/combine_v5.py` | v5 candidates, per-fold selection, decision layer, controls, instrument test |
 | `solution/pool_robustness_v5.py` | leave-one-arm-out pools (exploratory) |
 | `solution/figure_v5.py` | v5 error–cost and new-microscope figures |
+| `solution/compare_versions.py` | every version against the ideal and an oracle (`results_v5/compare/`) |
 | `solution/decision_trace.ipynb` | replays the decision trace and the error–cost plot (CPU) |
 | `solution/results*/` | `summary.json`, `roi_results.csv`, per-view-set tables, figures |
 | `solution/results_v4/` | per-seed runs of arms A–C, decision layer and controls per arm |

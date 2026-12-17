@@ -93,7 +93,8 @@ def load(run_dirs):
 
 
 class ErrorModel:
-    def __init__(self, rows, s_tau=S_TAU):
+    def __init__(self, rows, s_tau=S_TAU, bias_scale=1.0):
+        self.bias_scale = bias_scale  # v9 (V9_PLAN.md): scales the bias SD in p_good only
         groups = defaultdict(list)
         for r in rows:
             groups[r["target"]].append((r["f"] - r["truth"], r["u"]))
@@ -119,7 +120,7 @@ class ErrorModel:
 
     @lru_cache(maxsize=None)
     def p_good(self, u, tol):
-        sd = np.sqrt(TAU_GRID[:, None] ** 2 + (S_GRID[None, :] * u) ** 2)
+        sd = np.sqrt((self.bias_scale * TAU_GRID[:, None]) ** 2 + (S_GRID[None, :] * u) ** 2)
         return float((self.w * (2 * norm.cdf(tol / sd) - 1)).sum())
 
 

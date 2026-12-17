@@ -135,6 +135,39 @@ def load_extras(folder: Path):
     return out
 
 
+def measure_extras(model, nref, groups, folder, crops, log):
+    """V4_INSTRUMENT_PLAN.md test 1: frozen fold model on the held-out specimen's other
+    acquisitions. Rows per (group, variant, view set); costs are added in the analysis."""
+    rows = []
+    for g in groups:
+        z = np.load(folder / f"{g['region']}.npz")
+        views = {v: z[v].astype(np.float32) for v in g["views"]}
+        lab = z["label"].astype(bool)
+        roi = f"{g['specimen']}_{g['kind']}_{g['key'][4]}"
+        top, left, hh, ww = crops[roi]
+        t, l, h, w = top // 2, left // 2, hh // 2, ww // 2
+        H, W = lab.shape
+        H32, W32 = H // 32 * 32, W // 32 * 32
+        y0, x0 = (H - H32) // 2, (W - W32) // 2
+        for variant, (ys, xs) in (("crop", (slice(t, t + h), slice(l, l + w))),
+                                  ("full", (slice(y0, y0 + H32), slice(x0, x0 + W32)))):
+            vw = {v: a[ys, xs] for v, a in views.items()}
+            ref = float(lab[ys, xs].mean())
+            sm = V2.SetMeasurer(model, nref, vw)
+            for vs in view_sets():
+                if not all(v in vw for v in vs):
+                    continue
+                m = sm(vs)
+                rows.append(dict(group=g["region"], sem=g["sem"], voltage=g["voltage"],
+                                 specimen=g["specimen"], roi=roi, variant=variant,
+                                 views=label_set(vs), fraction=m.fraction, ref=ref,
+                                 error_pp=100 * abs(m.fraction - ref),
+                                 shape=f"{vw[START].shape[0]}x{vw[START].shape[1]}"))
+        log(f"  extras {g['region']}: crop BL err "
+            f"{next(r['error_pp'] for r in rows if r['group'] == g['region'] and r['variant'] == 'crop' and r['views'] == START):.1f} pp")
+    return rows
+
+
 class Data:
     """Training items per variant. Validation and test always use the starter crops."""
 
@@ -234,6 +267,9 @@ def main():
                    help="v4: resnet50 = MicroNet-pretrained ResNet-50 encoder (--weights)")
     p.add_argument("--weights", help="v4: encoder state dict (.pth)")
     p.add_argument("--shift", action="store_true", help="v4: RandConv + scale augmentation")
+    p.add_argument("--test-extras", type=Path,
+                   help="V4_INSTRUMENT_PLAN.md: also measure the held-out specimen's "
+                        "acquisitions in this prepare_full.py output (never trained on)")
     a = p.parse_args()
     assert (a.arch == "resnet50") == bool(a.weights), "--weights goes with --arch resnet50"
     CFG.update(arch=a.arch, weights=a.weights, shift=a.shift)
@@ -249,6 +285,11 @@ def main():
         log("extra regions per specimen: " + ", ".join(f"{s} {len(x)}" for s, x in sorted(extras.items())))
     data = Data(a.variant, Vh, extras)
     tables, crossfit, folds_info, replay_rows = {}, [], [], []
+    test_groups, extras_rows = [], []
+    if a.test_extras:
+        test_groups = json.loads((a.test_extras / "index.json").read_text())["regions"]
+        crops = {r["roi"]: r["crop_yxhw"] for r in ds.regions}
+        log(f"test extras: {len(test_groups)} acquisition groups")
     for held, train, test in ds.folds():
         log(f"fold {held}")
         assert held not in {r["specimen"] for r in train}
@@ -301,6 +342,10 @@ def main():
                 f"bound {t[(START,)]['bound_pp']:.1f} nov {t[(START,)]['nov']:.2f} | "
                 f"all4 err {t[tuple(VIEWS)]['error_pp']:.1f} | "
                 f"policy {'+'.join(replay.requested)} acc={acc}")
+        if test_groups:
+            extras_rows += measure_extras(model, nref, [g for g in test_groups
+                                                        if g["specimen"] == held],
+                                          a.test_extras, crops, log)
         del model
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
@@ -376,6 +421,8 @@ def main():
     write("roi_results.csv", rows)
     write("random_plan_rows.csv", random_rows)
     write("crossfit_training.csv", crossfit)
+    if extras_rows:
+        write("extras_viewset_table.csv", extras_rows)
     write("heldout_viewset_table.csv", [
         dict(roi=roi, specimen=info["held"], views=label_set(vs),
              **{k: row[k] for k in ("fraction", "ref", "error_pp", "bound_pp", "nov",

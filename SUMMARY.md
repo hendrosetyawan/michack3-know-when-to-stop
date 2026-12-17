@@ -53,7 +53,7 @@ committed before the runs; the pool of all 25 models was best on every test.
 
 Some view set is within 5 pp on 11 of 12 regions, so the measurement is close to ideal; the
 gap is in knowing which estimates are right, because three specimens cannot pin down the
-bias between specimens. Every version is compared in the README.
+bias between specimens.
 
 ## Findings
 
@@ -77,11 +77,11 @@ bias between specimens. Every version is compared in the README.
    by view set, and v5's own selection rule: choosing per fold from two training specimens
    picked the area-fraction arms, which then made a wrong stop at 5 pp and 16 on the other
    microscopes. v4's recommended arm C failed its pre-registered other-microscope test (77 %
-   of accepts within 10 pp, bar 80 %). Letting v4 B decide after the pool (v6) or with 25 seeds (v7) accepted up to one more region per tolerance on the 12 but stopped wrongly on other microscopes: B's errors are a shared bias, not seed noise. BatchNorm adaptation (v8), soft fractions (v10), improved v4 B arms (v11), larger pools (v12) and a model-free reinforcement-learning stop rule (v13; v5's dynamic program is the model-based form) stopped wrongly; a calibration fix (v9) gained nothing.
+   of accepts within 10 pp, bar 80 %). Letting v4 B decide after the pool (v6) or with 25 seeds (v7) accepted up to one more region per tolerance on the 12 but stopped wrongly on other microscopes: B's errors are a shared bias, not seed noise. BatchNorm adaptation (v8), soft fractions (v10), improved v4 B arms (v11), larger pools (v12) and model-free RL (v13; v5's rule is model-based RL) stopped wrongly; a calibration fix (v9) gained nothing; the one of 16 RL hybrids (v14) better than v5 on every test was not picked.
 
 ## Limits and honesty
 
-v1 was frozen before any held-out result and is reported unchanged. v2–v13 were designed
+v1 was frozen before any held-out result and is reported unchanged. v2–v14 were designed
 after seeing held-out results; each version's plan was committed before its runs and every
 candidate is reported. The v5 pool is **not** what v5's planned rule picked: it was chosen
 after seeing all results, so it needs a new specimen to confirm. No held-out label enters

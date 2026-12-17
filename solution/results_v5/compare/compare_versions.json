@@ -830,5 +830,37 @@
     1
    ]
   }
+ },
+ "v14: pool+BN16, RL hybrid (not picked)": {
+  "stop": {
+   "5": {
+    "accepted": 3,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 1.84,
+    "cost_x": 1.58
+   },
+   "7.5": {
+    "accepted": 5,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 2.79,
+    "cost_x": 1.42
+   },
+   "10": {
+    "accepted": 6,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 3.04,
+    "cost_x": 1.33
+   }
+  },
+  "other_microscopes": {
+   "10": [
+    52,
+    0
+   ],
+   "5": [
+    22,
+    0
+   ]
+  }
  }
 }

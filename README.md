@@ -35,12 +35,13 @@ only pre-registered method. Adding v4 B behind the pool (v6), and training v4 B 
 seeds and using it alone, inside the pool or behind it (v7), and test-time BatchNorm
 adaptation (v8), a calibration correction for two training specimens (v9), reading the
 fraction as mean(p) (v10), three improved versions of B (v11), adding them to the pool
-(v12) and a model-free reinforcement-learning stop rule (v13) were tested under plans
-written first and not adopted: the rules that let B decide, the adapted models, the soft
-reading, the improved B, the larger pools and the RL rules stopped wrongly, the 45-model
-pool accepted fewer, and the correction and the pool with adapted B were safe but accepted
-no more of the 12 (sections v6 to v13). The submitted stop rule is itself model-based
-reinforcement learning (section v13).
+(v12), a model-free reinforcement-learning stop rule (v13) and 16 RL hybrids (v14) were
+tested under plans written first and not adopted: the rules that let B decide, the adapted
+models, the soft reading, the improved B, the larger pools and the RL rules stopped wrongly,
+the 45-model pool accepted fewer, the correction and the pool with adapted B were safe but
+accepted no more of the 12, and the one hybrid that beat the pool on every test was not
+picked by the training rows (sections v6 to v14). The submitted stop rule is itself
+model-based reinforcement learning (section v13).
 
 12 held-out regions (3 specimen-held-out folds), MAE in percentage points (for the stop
 rule: of the accepted regions, averaged per specimen and then over specimens), cost per
@@ -137,6 +138,7 @@ v1 and v2 use their own stop rules, the ensembles the v4 decision layer (λ = 0.
 | v11: pool with B shift-augmented | 8.8 / 3.5 / 8.6 | 4 / 0 | 6 / 0 | 1.4× | – | 51 / 0, 21 / 1 |
 | v12: pool plus B shift-augmented (pick) | 7.6 / 4.0 / 8.9 | 4 / 0 | 6 / 0 | 1.4× | – | 53 / 1, 20 / 0 |
 | v13: pool, model-free RL stop rule (RL2) | – | 6 / 0 | 9 / 0 | 1.4× | – | 73 / 8, 32 / 1 |
+| v14: pool+BN16, RL hybrid (not picked) | – | 3 / 0 | 6 / 0 | 1.3× | – | 52 / 0, 22 / 0 |
 
 ![Every version against the ideal](solution/results_v5/figures/versions_vs_ideal.png)
 
@@ -791,6 +793,75 @@ drift |f(S) − f(BSE low)| / tol. `solution/combine_v13.py`, results in `soluti
    cross-view drift (RL2) does not carry it. With three specimens, the learned model of the
    specimen bias is what makes the stop rule honest, and model-free RL throws it away.
 
+## v14: reinforcement-learning hybrids on every measurement set (post-hoc, plan written first)
+
+Planned in `solution/V14_PLAN.md` (committed before any v14 number; CPU only, saved runs).
+v13's model-free critic stopped wrongly because it has no specimen-bias term, so v14 keeps
+the model-based critic in the decision and lets RL contribute where it can. 16 candidates:
+four measurement sets (v4 B, the v5 pool, v12's pool+Bshift and pool+BN16) × four stop rules:
+**DP** (v5's model-based rule), **RL** (v13's fitted Q-iteration), **MIX** (the dynamic program
+on the average of the model-based and model-free critics) and **HYB** (model-based accept /
+abstain; RL-learned continuation values decide which view to buy). Selection by the training
+rows over all 16; the pick must beat the pool by more than 0.2. `solution/combine_v14.py`,
+results in `solution/results_v14/`.
+
+| Rule | Training loss | 12 regions, 5 / 7.5 / 10 pp: accepted / wrong | Cost at 10 pp | Other microscopes, 10 / 7.5 / 5 pp |
+|---|---:|---|---:|---|
+| v4 B | 15.8 | 0 / 0, 6 / 0, 7 / 0 | 1.33× | 61 / 8, 52 / 5, 0 / 0 |
+| v4 B + RL | 16.6 | 6 / 1, 7 / 1, 9 / 1 | 1.58× | 72 / 18, 62 / 15, 46 / 6 |
+| v4 B + MIX | 15.2 | 0 / 0, 6 / 0, 7 / 0 | 1.42× | 68 / 13, 57 / 6, 2 / 2 |
+| v4 B + HYB | 15.4 | 0 / 0, 7 / 0, 7 / 0 | 1.33× | 62 / 8, 54 / 6, 0 / 0 |
+| pool | 10.8 | 3 / 0, 4 / 0, 6 / 0 | 1.42× | 46 / 0, 29 / 1, 18 / 0 |
+| pool + RL | 14.2 | 6 / 0, 6 / 0, 9 / 0 | 1.42× | 73 / 8, 55 / 3, 32 / 1 |
+| pool + MIX | 11.8 | 3 / 0, 6 / 0, 6 / 0 | 1.33× | 54 / 2, 38 / 1, 20 / 0 |
+| pool + HYB | 13.0 | 3 / 0, 4 / 0, 6 / 0 | 1.33× | 47 / 0, 34 / 0, 21 / 0 |
+| pool+Bshift | 10.4 | 4 / 0, 4 / 0, 6 / 0 | 1.42× | 53 / 1, 35 / 0, 20 / 0 |
+| pool+Bshift + RL | 14.0 | 5 / 0, 7 / 0, 9 / 0 | 1.42× | 81 / 7, 62 / 5, 41 / 2 |
+| pool+Bshift + MIX | 12.6 | 4 / 0, 6 / 0, 6 / 0 | 1.33× | 65 / 5, 44 / 1, 24 / 0 |
+| pool+Bshift + HYB | 11.6 | 4 / 0, 4 / 0, 6 / 0 | 1.33× | 52 / 1, 36 / 0, 22 / 0 |
+| pool+BN16 | 11.0 | 3 / 0, 4 / 0, 6 / 0 | 1.33× | 50 / 0, 34 / 0, 19 / 0 |
+| pool+BN16 + RL | 13.8 | 6 / 0, 8 / 1, 10 / 1 | 1.42× | 76 / 9, 59 / 7, 35 / 1 |
+| pool+BN16 + MIX | 12.8 | 4 / 0, 6 / 0, 7 / 0 | 1.42× | 61 / 4, 43 / 0, 22 / 0 |
+| pool+BN16 + HYB | 12.4 | 3 / 0, 5 / 0, 6 / 0 | 1.33× | 52 / 0, 40 / 0, 22 / 0 |
+
+| Replication (B, B-shift, B-BN16, E seeds 5–9) | Training loss | 12 regions, 5 / 7.5 / 10 pp: accepted / wrong | Cost at 10 pp | Other microscopes, 10 / 7.5 / 5 pp |
+|---|---:|---|---:|---|
+| v4 B | – | 1 / 0, 7 / 0, 9 / 0 | 1.25× | 56 / 4, 41 / 3, 0 / 0 |
+| v4 B + RL | – | 4 / 1, 7 / 0, 8 / 0 | 1.33× | 57 / 8, 44 / 6, 29 / 5 |
+| v4 B + MIX | – | 4 / 0, 7 / 0, 8 / 0 | 1.25× | 51 / 5, 41 / 3, 19 / 0 |
+| v4 B + HYB | – | 0 / 0, 7 / 0, 8 / 0 | 1.25× | 52 / 5, 42 / 4, 0 / 0 |
+| pool | – | 3 / 0, 4 / 0, 5 / 0 | 1.33× | 45 / 0, 27 / 0, 14 / 0 |
+| pool + RL | – | 6 / 0, 7 / 1, 9 / 1 | 1.42× | 64 / 7, 48 / 3, 31 / 1 |
+| pool + MIX | – | 3 / 0, 5 / 0, 6 / 0 | 1.42× | 50 / 1, 36 / 0, 20 / 0 |
+| pool + HYB | – | 3 / 0, 4 / 0, 5 / 0 | 1.33× | 42 / 0, 29 / 0, 17 / 0 |
+| pool+Bshift | – | 3 / 0, 4 / 0, 6 / 0 | 1.42× | 48 / 0, 29 / 0, 18 / 0 |
+| pool+Bshift + RL | – | 5 / 1, 7 / 1, 9 / 1 | 1.42× | 73 / 7, 55 / 5, 38 / 2 |
+| pool+Bshift + MIX | – | 4 / 0, 4 / 0, 7 / 0 | 1.42× | 59 / 3, 47 / 0, 21 / 0 |
+| pool+Bshift + HYB | – | 3 / 0, 4 / 0, 5 / 0 | 1.33× | 46 / 0, 31 / 0, 19 / 0 |
+| pool+BN16 | – | 3 / 0, 4 / 0, 6 / 0 | 1.42× | 48 / 0, 28 / 0, 16 / 0 |
+| pool+BN16 + RL | – | 6 / 0, 7 / 0, 9 / 1 | 1.42× | 69 / 8, 53 / 6, 32 / 1 |
+| pool+BN16 + MIX | – | 4 / 0, 5 / 0, 6 / 0 | 1.42× | 51 / 1, 39 / 0, 21 / 0 |
+| pool+BN16 + HYB | – | 3 / 0, 4 / 0, 5 / 0 | 1.33× | 45 / 0, 30 / 0, 20 / 0 |
+
+1. **The training rows pick pool+Bshift with DP**, v12's pick (loss 10.4), and it fails the
+   rule as in v12 (one 10 pp wrong stop on other microscopes). **The v5 pool stays.**
+2. **Model-free RL stops wrongly on every measurement set** (7–18 wrong stops at 10 pp on
+   other microscopes), and **MIX inherits it** (2–13): averaging in a critic without the bias
+   term brings its overconfidence along, even where MIX accepts more of the 12 (pool+BN16 MIX:
+   4 / 6 / 7).
+3. **HYB is safe on the pools.** Keeping the model-based accept decision and letting RL choose
+   the views gives no wrong stop on the 12 regions or in the replication for any pool, and one
+   on other microscopes in all pool tests (pool+Bshift, 10 pp).
+4. **pool+BN16 with HYB is the one candidate that beats the v5 pool on every test**: one more
+   region accepted (Q980_9h_AC_Detail_Vilella at 7.5 pp), no wrong stop on the 12, none on
+   other microscopes (52 / 0, 40 / 0, 22 / 0 against 46 / 0, 29 / 1, 18 / 0) and none in the
+   replication. **It is not adopted**: the training rows, the only evidence available before
+   the tests, scored it worse than the pool (12.4 against 10.8; it stopped wrongly on 4
+   training episodes, the pool on 1), and with 16 candidates one can pass the tests by luck. It
+   is the candidate a new specimen should test first.
+5. **v4 B gains nothing from RL**: every stop rule on B stops wrongly on other microscopes,
+   because B's error is a bias its models share.
+
 ## Honesty notes
 
 - v1 is the pre-registered method; its result is negative and is reported unchanged.
@@ -856,6 +927,10 @@ drift |f(S) − f(BSE low)| / tol. `solution/combine_v13.py`, results in `soluti
   real data) were committed before any v13 number, and the pool reproduced v5's numbers.
   The critic's settings (L2 logistic C = 1, ridge α = 1, the two feature sets) were fixed in
   the plan and not tuned.
+- v14 is post-hoc and uses only saved runs; the plan, code and a synthetic smoke test were
+  committed before any v14 number, and the pool, the v12 sets and v4 B reproduced their
+  earlier numbers. With 16 candidates, a candidate passing every test (pool+BN16 with HYB) is
+  weaker evidence than one pass would be with a single candidate; it is reported, not used.
 - The DINOv2 transformer stands in for an SEM foundation model (Ahmed et al. 2026) whose
   weights are not public; its pretraining images are natural photographs, not SEM.
 - Real instrument time is not recorded in the dataset (PNG images; metadata gives
@@ -957,6 +1032,8 @@ python combine_v12.py --out results_v12      # v12: the pool with the v11 B vari
 python combine_v12.py --out results_v12/replication --seeds 5-9 --replication
 python combine_v13.py --out results_v13      # v13: model-free RL stop rule vs the pool's (CPU)
 python combine_v13.py --out results_v13/replication --seeds 5-9 --replication
+python combine_v14.py --out results_v14      # v14: 4 measurement sets x DP / RL / MIX / HYB (CPU)
+python combine_v14.py --out results_v14/replication --seeds 5-9 --replication
 python pool_robustness_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
 POOL="results_v4/instrument_runs/inst_v4[BC]_s[0-4] results_v5/runs/v5[DEF]_s[0-4]"
 python decision_v4.py $POOL --out results_v5/pool --tag v5pool
@@ -1018,6 +1095,8 @@ account and the Python environment in them before use.
 | `solution/combine_v12.py` | v12 selection, held-out and instrument tests (`results_v12/`) |
 | `solution/V13_PLAN.md` | v13 model-free RL stop rule (fitted Q-iteration), selection and adoption, written before any v13 number |
 | `solution/combine_v13.py` | v13 fitted Q-iteration stop rule and its tests (`results_v13/`) |
+| `solution/V14_PLAN.md` | v14 candidates (4 measurement sets × DP / RL / MIX / HYB), selection and adoption, written before any v14 number |
+| `solution/combine_v14.py` | v14 hybrid stop rules and their tests (`results_v14/`) |
 | `solution/pool_robustness_v5.py` | leave-one-arm-out pools (exploratory) |
 | `solution/figure_v5.py` | v5 error–cost and new-microscope figures |
 | `solution/compare_versions.py` | every version against the ideal and an oracle (`results_v5/compare/`) |

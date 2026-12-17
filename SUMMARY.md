@@ -60,7 +60,7 @@ bias between specimens. Every version is compared in the README.
 1. **5 pp is certified on a new specimen for the first time**: 3 of 12 regions (errors
    0.3–3.1 pp) and 18 of 125 acquisitions on other microscopes and voltages, with no wrong
    stop. Every earlier version abstained on all 12 at 5 pp or stopped wrongly. On the 12
-   regions the rule makes no wrong stop at any tolerance or cost weight.
+   regions the rule makes no wrong stop at any tolerance or cost weight. Retrained with five fresh seeds of two arms, it again made no wrong stop on either test (3 of 12 and 14 of 125 accepted at 5 pp).
 2. **The transformer is weak alone but makes the ensemble honest.** Alone, with BSE low,
    it is the least accurate arm (19.5 pp). Every 4-arm pool that contains it makes no wrong
    stop on the other microscopes at 10 pp; the one pool without it makes 5. It fails

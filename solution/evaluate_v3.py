@@ -276,6 +276,10 @@ def main():
     p.add_argument("--test-extras", type=Path,
                    help="V4_INSTRUMENT_PLAN.md: also measure the held-out specimen's "
                         "acquisitions in this prepare_full.py output (never trained on)")
+    p.add_argument("--allow-replay-mismatch", action="store_true",
+                   help="v6 rerun: log, instead of stopping on, a disagreement between the live "
+                        "v2 stop-rule replay and its table replay (GPU nondeterminism at the "
+                        "bound); the per-view-set tables are unaffected")
     a = p.parse_args()
     assert (a.arch != "scratch") == bool(a.weights), "--weights goes with a pretrained --arch"
     CFG.update(arch=a.arch, weights=a.weights, shift=a.shift, frac_w=a.frac_w)
@@ -328,8 +332,13 @@ def main():
             m, bound, acc, replay, trace = V2.run_policy(r, ds.image, model, nref, cal,
                                                          TOLERANCE)
             sim, sacc = simulate(t, cal.order, TOLERANCE)
-            assert np.isclose(m.fraction, sim["fraction"]) and acc == sacc, (r["roi"],)
-            assert np.isclose(replay.cost, sim["cost"])
+            same = (np.isclose(m.fraction, sim["fraction"]) and acc == sacc
+                    and np.isclose(replay.cost, sim["cost"]))
+            if not same:
+                assert a.allow_replay_mismatch, (r["roi"],)
+                log(f"  replay mismatch {r['roi']}: live {m.fraction:.4f} accepted={acc} "
+                    f"cost={replay.cost:.0f}, table {sim['fraction']:.4f} accepted={sacc} "
+                    f"cost={sim['cost']:.0f}")
             truth = V2.prep_label(ds.label(r["roi"]))  # evaluator only, after decisions
             ref = float(ds.label(r["roi"]).mean())
             for vs in {(START,), sim["views"], tuple(VIEWS)}:

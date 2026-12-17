@@ -70,6 +70,11 @@ The held-out specimen imaged on three other microscopes and on the training micr
   all 12 at 5 pp or stopped wrongly.
 - **No wrong stop on the 12 regions at any tolerance or cost weight** (λ from 0 to 0.1).
   On the 125 new-microscope acquisitions: none at 10 pp or 5 pp, one at 7.5 pp (of 29).
+- **It holds with fresh seeds.** With five new seeds each of the B and E arms (seeds 5–9,
+  trained for v6), the pool again makes no wrong stop: 3 / 4 / 5 of 12 regions accepted at
+  5 / 7.5 / 10 pp, and 14 / 27 / 45 of the 125 new-microscope acquisitions. Coverage moves
+  by one region or a few acquisitions between seed sets; the absence of wrong stops does
+  not. (This pool check was added after the v6 plan; the plan replicated the v6 rule.)
 - **The transformer is weak alone but makes the ensemble honest.** With BSE low alone it
   is the least accurate arm (19.5 pp). Yet every 4-arm pool that contains it makes no
   wrong stop on the new microscopes at 10 pp (43–47 accepted), while the one pool without
@@ -416,8 +421,23 @@ specimens of each fold); it must beat the pool by more than one abstention.
 5. At 5 pp the combination was no less safe on either test (4 / 0 and 21 / 0 against
    3 / 0 and 18 / 0). Choosing a rule per tolerance after seeing both tests is the kind of
    selection we avoid, so this is noted, not adopted.
-6. **Fresh seeds.** Five new seeds each of arms B and E (seeds 5–9) are training on the
-   GPU cluster; the selected rule will be re-run on them unchanged and reported here.
+6. **Fresh seeds (the plan's replication).** Five new seeds each of arms B and E (seeds
+   5–9), trained with the same settings, replaced B's and E's seeds; the selected rule was
+   re-run unchanged (`solution/results_v6/replication/`). Its gain on the 12 regions
+   shrinks to 3 / 5 / 6 accepted at 5 / 7.5 / 10 pp (none wrong), and on other microscopes
+   it again stops wrongly at 10 pp, on the same VEGA3 acquisition as before (estimate
+   62.5 pp, reference 45.9; 50 accepted, 1 wrong). The pool on the same fresh seeds
+   (`results_v6/replication_pool/`, a check added after the plan) accepts 3 / 4 / 5 and
+   makes no wrong stop on either test. One fresh run (E, seed 6) first stopped on a
+   self-check of the old v2 stop rule inside `evaluate_v3.py` (its live and table replays
+   disagreed); it was rerun with `--allow-replay-mismatch`, which logs such a disagreement
+   instead of stopping. The rerun logged none, and the per-view-set tables the decision
+   layer reads do not depend on that check.
+
+| Fresh seeds 5–9 for B and E | 12 regions, 5 / 7.5 / 10 pp | Cost at 10 pp | Other microscopes, 10 / 7.5 / 5 pp |
+|---|---|---:|---|
+| pool | 3 / 0, 4 / 0, 5 / 0 | 1.3× | 45 / 0, 27 / 0, 14 / 0 |
+| pool → B-check (v6 rule) | 3 / 0, 5 / 0, 6 / 0 | 1.4× | 50 / **1**, 32 / 0, 15 / 0 |
 
 ## Honesty notes
 
@@ -534,6 +554,10 @@ python instruments_v4.py results_v4/instrument_runs/inst_v4C_s[0-4] --out result
 python cost_sensitivity_v4.py results_v4/runs/v4C_s[0-4] --out results_v4/cost_sensitivity
 python combine_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
 python combine_v6.py --out results_v6        # v6: v4 B with the pool (CPU, about 4 min)
+python combine_v6.py --out results_v6/replication --seeds-b 5-9 --seeds-e 5-9 \
+    --extra-roots results_v6/fresh_runs --only "pool -> B-check"   # fresh-seed replication
+python combine_v6.py --out results_v6/replication_pool --seeds-b 5-9 --seeds-e 5-9 \
+    --extra-roots results_v6/fresh_runs --only pool
 python pool_robustness_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
 POOL="results_v4/instrument_runs/inst_v4[BC]_s[0-4] results_v5/runs/v5[DEF]_s[0-4]"
 python decision_v4.py $POOL --out results_v5/pool --tag v5pool

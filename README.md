@@ -31,8 +31,10 @@ runs) listed 9 candidates and a training-only rule that picks one per fold. That
 chose a different mix in each fold, and the mix did worse (below). The pool of all 25
 models needs no selection and was best on every test, so it is recommended. That choice
 was made after seeing the held-out results and needs a new specimen to confirm; v1 is the
-only pre-registered method. Adding v4 B behind the pool (v6) was tested under a plan written
-first and not adopted: it stopped wrongly on other microscopes (section v6).
+only pre-registered method. Adding v4 B behind the pool (v6), and training v4 B to 25
+seeds and using it alone, inside the pool or behind it (v7), were tested under plans written
+first and not adopted: the rules that let B decide stopped wrongly on other microscopes, and
+the 45-model pool accepted fewer (sections v6 and v7).
 
 12 held-out regions (3 specimen-held-out folds), MAE in percentage points (for the stop
 rule: of the accepted regions, averaged per specimen and then over specimens), cost per
@@ -74,7 +76,9 @@ The held-out specimen imaged on three other microscopes and on the training micr
   trained for v6), the pool again makes no wrong stop: 3 / 4 / 5 of 12 regions accepted at
   5 / 7.5 / 10 pp, and 14 / 27 / 45 of the 125 new-microscope acquisitions. Coverage moves
   by one region or a few acquisitions between seed sets; the absence of wrong stops does
-  not. (This pool check was added after the v6 plan; the plan replicated the v6 rule.)
+  not. (This pool check was added after the v6 plan; the plan replicated the v6 rule.) A
+  third seed set (B seeds 25–29, trained for v7; E seeds 5–9) gives the same counts, again
+  with no wrong stop.
 - **The transformer is weak alone but makes the ensemble honest.** With BSE low alone it
   is the least accurate arm (19.5 pp). Yet every 4-arm pool that contains it makes no
   wrong stop on the new microscopes at 10 pp (43–47 accepted), while the one pool without
@@ -117,6 +121,9 @@ v1 and v2 use their own stop rules, the ensembles the v4 decision layer (λ = 0.
 | v5 planned pick | 8.9 / 7.9 / 11.2 | 2 / 1 | 6 / 0 | 1.3× | 11 / 11 | 47 / 16, 8 / 3 |
 | v5 pool of 25 (final) | 8.6 / 4.3 / 6.2 | 3 / 0 | 6 / 0 | 1.4× | 11 / 11 | 46 / 0, 18 / 0 |
 | v6: pool, then v4 B checked | – | 4 / 0 | 7 / 0 | 1.5× | – | 60 / 3, 21 / 0 |
+| v7: v4 B with 25 seeds | 5.0 / 6.5 / 12.6 | 2 / 0 | 7 / 0 | 1.4× | – | 51 / 3, 16 / 1 |
+| v7: pool with 25-seed B (45) | 5.4 / 4.9 / 9.3 | 3 / 0 | 6 / 0 | 1.4× | – | 44 / 0, 15 / 0 |
+| v7: pool, then 25-seed B checked | – | 4 / 0 | 6 / 0 | 1.4× | – | 54 / 2, 20 / 0 |
 
 ![Every version against the ideal](solution/results_v5/figures/versions_vs_ideal.png)
 
@@ -130,7 +137,10 @@ v1 and v2 use their own stop rules, the ensembles the v4 decision layer (λ = 0.
    most at 10 pp on the 12 regions (9, none wrong; 7 in an identical rerun) but stops
    wrongly on 8 of 61 accepted images from other microscopes. The pool accepts 6 and makes
    no wrong stop there. v6, which adds v4 B behind the pool, accepts one more region at each
-   tolerance but stops wrongly on 3 of 60 there, so the pool stays the recommendation.
+   tolerance but stops wrongly on 3 of 60 there, so the pool stays the recommendation. v7
+   trained B to 25 seeds: alone it still stops wrongly (3 of 51), behind the pool too (2 of
+   54), and inside the pool (45 models) it is safe but accepts no more than the pool. B's
+   errors are a bias all its seeds share, so more seeds do not remove them.
 3. **Each version moved toward the ideal.** v1 and v2 walked through all views (44–46×
    cost) and still stopped wrongly at 10 pp. The v4 decision layer brought the cost to about
    1.5× without wrong stops at 10 pp. The pool made 5 pp reachable. The v3 ensemble (more
@@ -439,6 +449,70 @@ specimens of each fold); it must beat the pool by more than one abstention.
 | pool | 3 / 0, 4 / 0, 5 / 0 | 1.3× | 45 / 0, 27 / 0, 14 / 0 |
 | pool → B-check (v6 rule) | 3 / 0, 5 / 0, 6 / 0 | 1.4× | 50 / **1**, 32 / 0, 15 / 0 |
 
+## v7: v4 B with 25 seeds, alone and with the pool (post-hoc, plan written first)
+
+v6 left one question: are v4 B's wrong stops seed noise that more seeds would average
+out? v7 trained arm B to 25 seeds (seeds 10–24 new, 5–9 from v6, same settings;
+`solution/hprc/run_v7_seeds.slurm`) and tested three ways to use them, under
+`solution/V7_PLAN.md` (committed before any v7 number; `solution/combine_v7.py`, about
+4 min on a CPU). **B-25**: arm B alone with 25 seeds. **pool-45**: the pool with all 25
+B models (45 models). **pool → B25-check**: the v6 rule with 25 B seeds in the check.
+Selection, decision layer and adoption rule are v6's.
+
+| Rule | Training loss | 12 regions, 5 / 7.5 / 10 pp: accepted / wrong | Cost at 10 pp | Other microscopes, 10 / 7.5 / 5 pp |
+|---|---:|---|---:|---|
+| pool (v5) | 10.8 | 3 / 0, 4 / 0, 6 / 0 | 1.42× | 46 / 0, 29 / **1**, 18 / 0 |
+| B-25 | 16.6 | 2 / 0, 4 / 0, 7 / 0 | 1.42× | 51 / **3**, 26 / **2**, 16 / **1** |
+| pool-45 | 11.6 | 3 / 0, 4 / 0, 6 / 0 | 1.42× | 44 / 0, 27 / 0, 15 / 0 |
+| **pool → B25-check (selected)** | **10.0** | **4 / 0, 5 / 0, 6 / 0** | 1.42× | 54 / **2**, 34 / **2**, 20 / 0 |
+| v4 B, 5 seeds (reference) | – | 0 / 0, 6 / 0, 7 / 0 | 1.33× | 61 / **8**, 52 / **5**, 0 / 0 |
+| pool → B-check (v6 rule, reference) | – | 4 / 0, 6 / 0, 7 / 0 | 1.50× | 60 / **3**, 39 / **1**, 21 / 0 |
+
+1. **The selected rule is not adopted.** The training rows chose pool → B25-check (loss
+   10.0 against 10.8). On the 12 regions it accepts 4 / 5 / 6 at 5 / 7.5 / 10 pp (pool:
+   3 / 4 / 6), none wrong. On other microscopes it stops wrongly twice at 10 pp and twice
+   at 7.5 pp (pool: 0 and 1). The plan keeps the pool unless the pick is at least as safe
+   on every test, so **the v5 pool stays the recommended method**.
+2. **More seeds do not remove B's errors, because they are not seed noise.** On every
+   acquisition where B stops wrongly, the 25-seed mean is within 0.7 pp of the 5-seed mean
+   (59.9 against 59.2 and 62.2 against 62.0, reference 45.9; 0.0 against 0.0 on a VEGA3
+   overview where every B seed finds no carbide, reference 26.9). Twenty-five copies of one
+   design share its bias; averaging them only shrinks the seed spread, so B-25 is surer of
+   the same wrong answer. It stops wrongly on 3 of 51 accepted acquisitions at 10 pp (5
+   seeds: 8 of 61) and now also on 1 of 16 at 5 pp
+   (`solution/results_v7/instrument_wrong_stops_v7.csv`).
+3. **Inside the pool, the extra B models sharpen the estimate but certify nothing more.**
+   The 45-model pool has the best BSE-low error of any pool (5.4 pp against 8.6) and makes
+   no wrong stop on either test, but it accepts the same regions as the pool on the 12 and
+   slightly fewer on other microscopes (44 against 46 at 10 pp; 15 against 18 at 5 pp). Its
+   other view sets are worse (BSE low + SE low 4.9 against 4.3 pp; all four 9.3 against
+   6.2), and it lost the training-row selection (11.6 against 10.8).
+4. **Fresh seeds (the plan's replication).** Arm B seeds 25–49 and arm E seeds 5–9
+   replaced B's and E's seeds (the pool's five B models are then seeds 25–29); nothing was
+   re-selected (`solution/results_v7/replication/`). The selected rule again accepts
+   4 / 5 / 6 on the 12, none wrong, and again stops wrongly at 10 pp on other microscopes,
+   on the same VEGA3 5 kV acquisition as in v6 (estimate 61.2 pp, reference 45.9). B-25
+   stops wrongly at every tolerance. The pool and the 45-model pool make no wrong stop on
+   either test. The v6 rule made none on this seed set after 3 and 1 on the two earlier
+   ones: whether a rule that lets B decide stops wrongly depends on the seeds.
+5. All 40 v7 runs completed; `--allow-replay-mismatch` was on for all of them (see v6,
+   finding 6) and logged no mismatch.
+
+| Fresh seeds: B 25–49, E 5–9 | 12 regions, 5 / 7.5 / 10 pp | Cost at 10 pp | Other microscopes, 10 / 7.5 / 5 pp |
+|---|---|---:|---|
+| pool | 3 / 0, 4 / 0, 5 / 0 | 1.33× | 45 / 0, 27 / 0, 14 / 0 |
+| B-25 | 3 / 0, 4 / 0, 8 / 0 | 1.33× | 57 / **4**, 26 / **2**, 17 / **2** |
+| pool-45 | 2 / 0, 4 / 0, 5 / 0 | 1.33× | 44 / 0, 26 / 0, 7 / 0 |
+| pool → B25-check (v7 pick) | 4 / 0, 5 / 0, 6 / 0 | 1.42× | 53 / **1**, 36 / 0, 19 / 0 |
+| v4 B, seeds 25–29 | 4 / 0, 4 / 0, 5 / 0 | 1.25× | 36 / **5**, 29 / **3**, 24 / **3** |
+| pool → B-check (v6 rule) | 3 / 0, 4 / 0, 6 / 0 | 1.42× | 51 / 0, 34 / 0, 19 / 0 |
+
+**Which is best.** Over the three seed sets now run, the rules that average every model
+before deciding (the pool, the 45-model pool) made one wrong stop in all their tests
+together (the pool, 7.5 pp, first seed set). Every rule that lets B decide on its own
+stopped wrongly in most seed sets. Between the two pools, the 25-model pool accepts more
+and won the training-row selection, so it remains the method we submit.
+
 ## Honesty notes
 
 - v1 is the pre-registered method; its result is negative and is reported unchanged.
@@ -476,6 +550,11 @@ specimens of each fold); it must beat the pool by more than one abstention.
   selection rule, decision rule and replication were committed (`V6_PLAN.md`) before
   `combine_v6.py` was written or run; nothing was changed after its first output. The
   diagnosis of its wrong stops was made afterwards and changed no rule.
+- v7 is post-hoc: designed after the v6 results were seen. Its candidates, seed sets,
+  selection rule, replication and adoption rule were committed (`V7_PLAN.md`) before any
+  v7 number. Before the v7 runs finished, a code check ran `combine_v7.py` with B limited
+  to seeds 0–4 and reproduced the committed v6 numbers; it computed no v7 number. Nothing
+  was changed after the first v7 output. The diagnosis in finding 2 was made afterwards.
 - The DINOv2 transformer stands in for an SEM foundation model (Ahmed et al. 2026) whose
   weights are not public; its pretraining images are natural photographs, not SEM.
 - Real instrument time is not recorded in the dataset (PNG images; metadata gives
@@ -553,11 +632,15 @@ done
 python instruments_v4.py results_v4/instrument_runs/inst_v4C_s[0-4] --out results_v4/instruments --tag C
 python cost_sensitivity_v4.py results_v4/runs/v4C_s[0-4] --out results_v4/cost_sensitivity
 python combine_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
+# fresh seeds for v6 and v7: the inst_v4B and v5E commands above with --seed 5 to 49 and
+# --out results_v6/fresh_runs/... (B and E, seeds 5-9) or results_v7/fresh_runs/... (B, 10-49)
 python combine_v6.py --out results_v6        # v6: v4 B with the pool (CPU, about 4 min)
 python combine_v6.py --out results_v6/replication --seeds-b 5-9 --seeds-e 5-9 \
     --extra-roots results_v6/fresh_runs --only "pool -> B-check"   # fresh-seed replication
 python combine_v6.py --out results_v6/replication_pool --seeds-b 5-9 --seeds-e 5-9 \
     --extra-roots results_v6/fresh_runs --only pool
+python combine_v7.py --out results_v7        # v7: v4 B with 25 seeds (CPU, about 4 min)
+python combine_v7.py --out results_v7/replication --seeds-b 25-49 --seeds-e 5-9 --replication
 python pool_robustness_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
 POOL="results_v4/instrument_runs/inst_v4[BC]_s[0-4] results_v5/runs/v5[DEF]_s[0-4]"
 python decision_v4.py $POOL --out results_v5/pool --tag v5pool
@@ -600,6 +683,9 @@ account and the Python environment in them before use.
 | `solution/V6_PLAN.md` | v6 candidates (v4 B with the pool), selection rule, replication, written before any v6 number |
 | `solution/combine_v6.py` | v6 candidates, training-row selection, held-out and instrument tests (`results_v6/`) |
 | `solution/hprc/run_v6_seeds.slurm` | fresh seeds 5–9 of arms B and E for the v6 replication |
+| `solution/V7_PLAN.md` | v7 candidates (v4 B with 25 seeds, alone and with the pool), selection, replication, written before any v7 number |
+| `solution/combine_v7.py` | v7 candidates, training-row selection, held-out and instrument tests (`results_v7/`) |
+| `solution/hprc/run_v7_seeds.slurm` | arm B seeds 10–24 (v7) and 25–49 (v7 replication) |
 | `solution/pool_robustness_v5.py` | leave-one-arm-out pools (exploratory) |
 | `solution/figure_v5.py` | v5 error–cost and new-microscope figures |
 | `solution/compare_versions.py` | every version against the ideal and an oracle (`results_v5/compare/`) |

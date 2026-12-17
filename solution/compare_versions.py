@@ -18,7 +18,7 @@ import pandas as pd
 BASE = 419430.4  # mean cost of one BSE-low image over the 12 regions
 TOLS = (5.0, 7.5, 10.0)
 BL, SL, ALL4 = "bse_low", "bse_low+se_low", "bse_low+bse_high+se_low+se_high"
-R4, R5, R6 = Path("results_v4"), Path("results_v5"), Path("results_v6")
+R4, R5, R6, R7 = Path("results_v4"), Path("results_v5"), Path("results_v6"), Path("results_v7")
 FINAL = "v5 pool of 25 (final)"
 
 VERSIONS = [  # name, fixed per-view-set rows, stop-rule rows, kind
@@ -31,7 +31,10 @@ VERSIONS = [  # name, fixed per-view-set rows, stop-rule rows, kind
     ("v4 C (v4's pick)", R4 / "decision_v4C_ensemble/fixed_viewset_rows_v4C.csv", R4 / "decision_v4C_ensemble/dp_policy_rows_v4C.csv", "dp"),
     ("v5 planned pick", R5 / "fixed_rows_selected.csv", R5 / "policy_rows_selected.csv", "sel"),
     ("v5 pool of 25 (final)", R5 / "pool/fixed_viewset_rows_v5pool.csv", R5 / "pool/dp_policy_rows_v5pool.csv", "dp"),
-    ("v6: pool, then v4 B checked", None, R6 / "heldout_rows_v6.csv", "v6"),  # V6_PLAN.md
+    ("v6: pool, then v4 B checked", None, R6 / "heldout_rows_v6.csv", "rule:pool -> B-check"),  # V6_PLAN.md
+    ("v7: v4 B with 25 seeds", None, R7 / "heldout_rows_v7.csv", "rule:B-25"),  # V7_PLAN.md
+    ("v7: pool with 25-seed B (45)", None, R7 / "heldout_rows_v7.csv", "rule:pool-45"),
+    ("v7: pool, then 25-seed B checked", None, R7 / "heldout_rows_v7.csv", "rule:pool -> B25-check"),
 ]
 INSTRUMENTS = {"v4 B": "B", "v4 C (v4's pick)": "C", "v5 planned pick": "selected", "v5 pool of 25 (final)": "pool(B,C,D,E,F)"}
 
@@ -48,8 +51,8 @@ def stop_rows(path, kind, tol):
     p = pd.read_csv(path)
     if kind == "own":
         p = p[p.policy == f"stop_abstain@{tol:g}"].rename(columns={"cost_proxy": "cost"})
-    elif kind == "v6":  # the rule V6_PLAN.md selected; it reports the pool's or B's estimate
-        p = p[(p.rule == "pool -> B-check") & (p.tol == tol)].assign(cost=lambda d: d.cost_x * BASE)
+    elif kind.startswith("rule:"):  # a v6 or v7 rule (combine_v6.py / combine_v7.py rows)
+        p = p[(p.rule == kind[5:]) & (p.tol == tol)].assign(cost=lambda d: d.cost_x * BASE)
     elif kind == "dp":
         p = p[(p.tol == tol) & (p.lam == 0.01)]
     else:
@@ -73,11 +76,15 @@ def main():
     costs = pd.read_csv(R5 / "pool/fixed_viewset_rows_v5pool.csv")[["roi", "views", "cost"]]
     inst = json.loads((R5 / "combine_v5.json").read_text())["instrument_test"]
     out = {}
-    v6 = json.loads((R6 / "combine_v6.json").read_text())["instrument_test"]["pool -> B-check"]
     for name, fx, st, kind in VERSIONS:
-        if fx is None:  # v6: no single estimate per view set, so no fixed view-set MAE or oracle
+        if fx is None:  # v6 / v7 rules: instrument test and fixed MAE from combine_v*.json; no oracle
+            js = json.loads(st.with_name(st.name.replace("heldout_rows", "combine").replace(".csv", ".json")).read_text())
+            rule, it = kind[5:], js["instrument_test"][kind[5:]]
             out[name] = dict(stop={f"{t:g}": stop_rows(st, kind, t) for t in TOLS},
-                             other_microscopes={t: [v6[t]["accepted"], v6[t]["wrong_stops"]] for t in ("10", "5")})
+                             other_microscopes={t: [it[t]["accepted"], it[t]["wrong_stops"]] for t in ("10", "5")})
+            if rule in js["fixed_mae"]:  # single ensembles have one estimate per view set
+                fm = js["fixed_mae"][rule]
+                out[name]["mae"] = dict(BL=fm[BL], **{"BL+SL": fm[SL]}, all4=fm[ALL4])
             continue
         f = fixed_table(fx, costs)
         assert f.roi.nunique() == 12 and len(f) == 96, (name, len(f))
@@ -102,7 +109,7 @@ def main():
         m = r.get("mae")
         om = r.get("other_microscopes")
         mtxt = f"{m['BL']:.1f} / {m['BL+SL']:.1f} / {m['all4']:.1f}" if m else "–"
-        otxt = f"{r['oracle']['5']['accepted']} / {r['oracle']['10']['accepted']}" if m else "–"
+        otxt = f"{r['oracle']['5']['accepted']} / {r['oracle']['10']['accepted']}" if "oracle" in r else "–"
         oms = f"{om['10'][0]} / {om['10'][1]}, {om['5'][0]} / {om['5'][1]}" if om else "not measured"
         lines.append(f"| {name} | {mtxt} | {aw(r['stop']['5'])} | {aw(r['stop']['10'])} "
                      f"| {r['stop']['10']['cost_x']:.1f}× | {otxt} | {oms} |")
@@ -116,7 +123,7 @@ def figure(out):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     names = list(out)[::-1]
-    fig, axs = plt.subplots(1, 2, figsize=(7.4, 4.2), sharey=True)
+    fig, axs = plt.subplots(1, 2, figsize=(7.4, 4.9), sharey=True)
     for ax, t in zip(axs, ("5", "10")):
         for y, n in enumerate(names):
             st = out[n]["stop"][t]
@@ -144,12 +151,13 @@ def figure(out):
                         Line2D([], [], color="#333333", ls="--", label="ideal (all 12)")],
                loc="lower center", ncol=4, fontsize=7.5, frameon=False)
     fig.suptitle("Every version against the ideal, 12 held-out regions", fontsize=9.5)
-    om = {n: out[n]["other_microscopes"]["10"] for n in (FINAL, "v6: pool, then v4 B checked")}
-    fig.text(0.5, 0.098, f"Same specimen on other microscopes and voltages, 10 pp: v5 pool {om[FINAL][0]} accepted, "
-             f"{om[FINAL][1]} wrong; v6 {om['v6: pool, then v4 B checked'][0]} accepted, "
-             f"{om['v6: pool, then v4 B checked'][1]} wrong.\nv4 B: first runs; an identical rerun accepts 7 / 0 at 10 pp.",
+    om = {n: "{} / {}".format(*out[n]["other_microscopes"]["10"]) for n in out if "other_microscopes" in out[n]}
+    fig.text(0.5, 0.085, f"Same specimen on other microscopes and voltages, 10 pp, accepted / wrong: v5 pool {om[FINAL]}; "
+             f"v6 {om['v6: pool, then v4 B checked']}; v7: B-25 {om['v7: v4 B with 25 seeds']}, 45-model pool "
+             f"{om['v7: pool with 25-seed B (45)']},\npool then B-25 {om['v7: pool, then 25-seed B checked']}. "
+             f"v4 B: first runs; an identical rerun accepts 7 / 0 at 10 pp.",
              ha="center", va="center", fontsize=7, color="#444444")
-    plt.tight_layout(rect=(0, 0.13, 1, 1))
+    plt.tight_layout(rect=(0, 0.115, 1, 1))
     fig.savefig(R5 / "figures/versions_vs_ideal.png", dpi=200, facecolor="white")
 
 

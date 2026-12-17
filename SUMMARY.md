@@ -60,7 +60,7 @@ bias between specimens. Every version is compared in the README.
 1. **5 pp is certified on a new specimen for the first time**: 3 of 12 regions (errors
    0.3–3.1 pp) and 18 of 125 acquisitions on other microscopes and voltages, with no wrong
    stop. Every earlier version abstained on all 12 at 5 pp or stopped wrongly. On the 12
-   regions the rule makes no wrong stop at any tolerance or cost weight. Retrained with five fresh seeds of two arms, it again made no wrong stop on either test (3 of 12 and 14 of 125 accepted at 5 pp).
+   regions the rule makes no wrong stop at any tolerance or cost weight. Retrained with fresh seeds of two arms (two new seed sets), it again made no wrong stop on either test (3 of 12 and 14 of 125 accepted at 5 pp).
 2. **The transformer is weak alone but makes the ensemble honest.** Alone, with BSE low,
    it is the least accurate arm (19.5 pp). Every 4-arm pool that contains it makes no wrong
    stop on the other microscopes at 10 pp; the one pool without it makes 5. It fails
@@ -77,11 +77,11 @@ bias between specimens. Every version is compared in the README.
    by view set, and v5's own selection rule: choosing per fold from two training specimens
    picked the area-fraction arms, which then made a wrong stop at 5 pp and 16 on the other
    microscopes. v4's recommended arm C failed its pre-registered other-microscope test (77 %
-   of accepts within 10 pp, bar 80 %). Adding v4 B behind the pool (v6, plan written first) accepted one more region per tolerance on the 12, but stopped wrongly on 3 of 60 on other microscopes: the models agreed on a wrong mean while scattering widely. 
+   of accepts within 10 pp, bar 80 %). Adding v4 B behind the pool (v6, plan written first) accepted one more region per tolerance on the 12, but stopped wrongly on 3 of 60 on other microscopes: the models agreed on a wrong mean while scattering widely. Training v4 B to 25 seeds (v7) did not fix this: on every wrong stop the 25-seed mean is within 0.7 pp of the 5-seed mean, so B's errors are a shared bias, not seed noise; both 25-seed rules that let B decide stopped wrongly again with fresh seeds.
 
 ## Limits and honesty
 
-v1 was frozen before any held-out result and is reported unchanged. v2–v6 were designed
+v1 was frozen before any held-out result and is reported unchanged. v2–v7 were designed
 after seeing held-out results; each version's plan was committed before its runs and every
 candidate is reported. The v5 pool is **not** what v5's planned rule picked: it was chosen
 after seeing all results, so it needs a new specimen to confirm. No held-out label enters

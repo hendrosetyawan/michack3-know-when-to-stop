@@ -45,6 +45,7 @@ if torch.cuda.is_available():
 CROP = V2.CROP
 # v4 options (V4_PLAN.md); the defaults reproduce v2/v3 exactly, random draws included.
 CFG = dict(arch="scratch", weights=None, shift=False, frac_w=0.0)  # frac_w: v5 (V5_PLAN.md)
+CS_EXTRA = {}  # v15 (V15_PLAN.md): cross-specimen calibration models also measure extras
 ENC_LR, NEW_LR = 1e-4, 1e-3  # pretrained encoder / new first conv + decoder
 
 
@@ -139,7 +140,7 @@ def load_extras(folder: Path):
     return out
 
 
-def measure_extras(model, nref, groups, folder, crops, log):
+def measure_extras(model, nref, groups, folder, crops, log, variants=("crop", "full")):
     """V4_INSTRUMENT_PLAN.md test 1: frozen fold model on the held-out specimen's other
     acquisitions. Rows per (group, variant, view set); costs are added in the analysis."""
     rows = []
@@ -155,6 +156,8 @@ def measure_extras(model, nref, groups, folder, crops, log):
         y0, x0 = (H - H32) // 2, (W - W32) // 2
         for variant, (ys, xs) in (("crop", (slice(t, t + h), slice(l, l + w))),
                                   ("full", (slice(y0, y0 + H32), slice(x0, x0 + W32)))):
+            if variant not in variants:
+                continue
             vw = {v: a[ys, xs] for v, a in views.items()}
             ref = float(lab[ys, xs].mean())
             sm = V2.SetMeasurer(model, nref, vw, alt=variant == "crop")
@@ -214,6 +217,12 @@ def calibrate(train_regions, Vh, L, data, seed, iters, log):
                                  fraction=m.fraction, truth=truth,
                                  err=abs(m.fraction - truth), nov=m.nov, tta=m.tta,
                                  band=m.band, spread=m.spread, **m.alt))
+        if CS_EXTRA:  # v15: the same one-specimen model measures the other specimen's extras
+            for x in measure_extras(model, nref, [g for g in CS_EXTRA["groups"]
+                                                  if g["specimen"] == held],
+                                    CS_EXTRA["folder"], CS_EXTRA["crops"], log, ("crop",)):
+                CS_EXTRA["rows"].append({**x, "outer_fold": CS_EXTRA["fold"],
+                                         "trained_on": fit[0]["specimen"]})
         del model
     items, skipped = data.items(train_regions, L, half=True)
     log(f"  calib spatial hold-out: top halves ({len(items)} regions, {skipped} too small)"
@@ -285,6 +294,9 @@ def main():
                         "test-time adapted fractions (fraction_bn<prior>) from the same model")
     p.add_argument("--alt-soft", action="store_true",
                    help="v10 (V10_PLAN.md): also record the soft fraction mean(p) (fraction_soft)")
+    p.add_argument("--cs-extras", action="store_true",
+                   help="v15 (V15_PLAN.md): the cross-specimen calibration models also measure the "
+                        "other training specimen's extra acquisitions (crop); crossfit_extras.csv")
     a = p.parse_args()
     assert (a.arch != "scratch") == bool(a.weights), "--weights goes with a pretrained --arch"
     CFG.update(arch=a.arch, weights=a.weights, shift=a.shift, frac_w=a.frac_w)
@@ -311,10 +323,16 @@ def main():
         test_groups = json.loads((a.test_extras / "index.json").read_text())["regions"]
         crops = {r["roi"]: r["crop_yxhw"] for r in ds.regions}
         log(f"test extras: {len(test_groups)} acquisition groups")
+    if a.cs_extras:  # v15 (V15_PLAN.md)
+        assert a.test_extras, "--cs-extras needs --test-extras"
+        CS_EXTRA.update(groups=test_groups, folder=a.test_extras, crops=crops, rows=[])
+        CFG["cs_extras"] = True
     for held, train, test in ds.folds():
         log(f"fold {held}")
         assert held not in {r["specimen"] for r in train}
         L = {r["roi"]: V2.prep_label(ds.label(r["roi"])) for r in train}  # train only
+        if CS_EXTRA:
+            CS_EXTRA["fold"] = held
         cal = calibrate(train, Vh, L, data, a.seed, a.iters, log)
         log(f"  b={np.round(cal.b, 3).tolist()} q={cal.q:.2f} order={cal.order}")
         items, skipped = data.items(train, L)
@@ -449,6 +467,8 @@ def main():
     write("crossfit_training.csv", crossfit)
     if extras_rows:
         write("extras_viewset_table.csv", extras_rows)
+    if CS_EXTRA.get("rows"):
+        write("crossfit_extras.csv", CS_EXTRA["rows"])
     write("heldout_viewset_table.csv", [
         dict(roi=roi, specimen=info["held"], views=label_set(vs),
              **{k: row[k] for k in ("fraction", "ref", "error_pp", "bound_pp", "nov",

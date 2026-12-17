@@ -34,6 +34,7 @@ import torch.nn.functional as F
 
 import v2_unet as V2
 import v4_encoders as V4
+import v5_models as V5
 from evaluate import SEEDS, SWEEP, TOLERANCE, label_set, simulate
 from know_when_to_stop import START, STARTER, VIEWS, canon, cost_of, view_sets
 from reliable_sem.benchmark import summarize
@@ -43,7 +44,7 @@ if torch.cuda.is_available():
     V2.DEV = torch.device("cuda")
 CROP = V2.CROP
 # v4 options (V4_PLAN.md); the defaults reproduce v2/v3 exactly, random draws included.
-CFG = dict(arch="scratch", weights=None, shift=False)
+CFG = dict(arch="scratch", weights=None, shift=False, frac_w=0.0)  # frac_w: v5 (V5_PLAN.md)
 ENC_LR, NEW_LR = 1e-4, 1e-3  # pretrained encoder / new first conv + decoder
 
 
@@ -65,7 +66,8 @@ def train_items(items, seed, iters, log=None):
         opt = torch.optim.AdamW(model.parameters(), V2.LR, weight_decay=1e-4)
         max_lr = V2.LR
     else:
-        model = V4.PretrainedUNet(CFG["weights"]).to(V2.DEV)
+        net = V5.ViTUNet if CFG["arch"] == "vitb14" else V4.PretrainedUNet
+        model = net(CFG["weights"]).to(V2.DEV)
         opt = torch.optim.AdamW([{"params": list(model.encoder_parameters())},
                                  {"params": list(model.new_parameters())}],
                                 ENC_LR, weight_decay=1e-4)
@@ -102,6 +104,8 @@ def train_items(items, seed, iters, log=None):
         p = torch.sigmoid(logit)
         dice = 1 - (2 * (p * y).sum((1, 2, 3)) + 1) / (p.sum((1, 2, 3)) + y.sum((1, 2, 3)) + 1)
         loss = F.binary_cross_entropy_with_logits(logit, y) + dice.mean()
+        if CFG["frac_w"]:  # v5: area-fraction term, |soft fraction - reference| per crop
+            loss = loss + CFG["frac_w"] * (p.mean((1, 2, 3)) - y.mean((1, 2, 3))).abs().mean()
         opt.zero_grad()
         loss.backward()
         opt.step()
@@ -263,16 +267,18 @@ def main():
     p.add_argument("--iters", type=int, default=V2.ITERS)
     p.add_argument("--extras", type=Path, help="prepare_full.py output (v3)")
     p.add_argument("--out", type=Path, required=True)
-    p.add_argument("--arch", choices=["scratch", "resnet50"], default="scratch",
+    p.add_argument("--arch", choices=["scratch", "resnet50", "vitb14"], default="scratch",
                    help="v4: resnet50 = MicroNet-pretrained ResNet-50 encoder (--weights)")
     p.add_argument("--weights", help="v4: encoder state dict (.pth)")
     p.add_argument("--shift", action="store_true", help="v4: RandConv + scale augmentation")
+    p.add_argument("--frac-w", type=float, default=0.0,
+                   help="v5: weight of the per-crop area-fraction L1 term (0 = off)")
     p.add_argument("--test-extras", type=Path,
                    help="V4_INSTRUMENT_PLAN.md: also measure the held-out specimen's "
                         "acquisitions in this prepare_full.py output (never trained on)")
     a = p.parse_args()
-    assert (a.arch == "resnet50") == bool(a.weights), "--weights goes with --arch resnet50"
-    CFG.update(arch=a.arch, weights=a.weights, shift=a.shift)
+    assert (a.arch != "scratch") == bool(a.weights), "--weights goes with a pretrained --arch"
+    CFG.update(arch=a.arch, weights=a.weights, shift=a.shift, frac_w=a.frac_w)
     OUT = a.out
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "masks").mkdir(exist_ok=True)

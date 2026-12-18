@@ -1201,3 +1201,7 @@ licence, downloaded from huggingface.co/jstuckner; DINOv2 ViT-B/14 (Oquab et al.
 2024), Apache-2.0, from dl.fbaipublicfiles.com; neither is stored here.
 
 Code in this repository: MIT licence, see `LICENSE`.
+
+AI assistance: this project was developed with Claude Code (Anthropic), an AI coding
+assistant, which helped write the code, run the experiments and draft the documents
+under the author's direction.

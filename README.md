@@ -6,6 +6,8 @@ attaches an error bound, and decides whether to **accept**, **request another vi
 (BSE high dwell, SE low dwell, SE high dwell) or **abstain**. Evaluation uses the
 starter's three specimen-held-out folds and its label-free observation replay.
 
+**Video pitch (2 min):** https://youtu.be/2A0s2vq_Cpc · **Two-page summary:** [SUMMARY.pdf](SUMMARY.pdf)
+
 All methods are trained and tested on the starter's 48-image subset (12 regions × 4
 views, Helios NanoLab, 10 kV), except the v3 check, which also trains on the rest of the
 full dataset (listed in `solution/results_v3/extras_index.json`). The frozen-model tests

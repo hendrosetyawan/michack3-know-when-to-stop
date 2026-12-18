@@ -35,13 +35,15 @@ only pre-registered method. Adding v4 B behind the pool (v6), and training v4 B 
 seeds and using it alone, inside the pool or behind it (v7), and test-time BatchNorm
 adaptation (v8), a calibration correction for two training specimens (v9), reading the
 fraction as mean(p) (v10), three improved versions of B (v11), adding them to the pool
-(v12), a model-free reinforcement-learning stop rule (v13) and 16 RL hybrids (v14) were
-tested under plans written first and not adopted: the rules that let B decide, the adapted
-models, the soft reading, the improved B, the larger pools and the RL rules stopped wrongly,
-the 45-model pool accepted fewer, the correction and the pool with adapted B were safe but
-accepted no more of the 12, and the one hybrid that beat the pool on every test was not
-picked by the training rows (sections v6 to v14). The submitted stop rule is itself
-model-based reinforcement learning (section v13).
+(v12), a model-free reinforcement-learning stop rule (v13), 16 RL hybrids (v14) and RL
+with ten times more training episodes (v15) were tested under plans written first and not
+adopted: the rules that let B decide, the adapted models, the soft reading, the improved
+B, the larger pools and the RL rules stopped wrongly, the 45-model pool accepted fewer,
+the correction and the pool with adapted B were safe but accepted no more of the 12, and
+the one hybrid that beat the pool on every test was not picked by the training rows and
+did not hold up on fresh runs (sections v6 to v15). On those fresh runs the pool again
+made no wrong stop (v15). The submitted stop rule is itself model-based reinforcement
+learning (section v13).
 
 12 held-out regions (3 specimen-held-out folds), MAE in percentage points (for the stop
 rule: of the accepted regions, averaged per specimen and then over specimens), cost per
@@ -139,6 +141,7 @@ v1 and v2 use their own stop rules, the ensembles the v4 decision layer (λ = 0.
 | v12: pool plus B shift-augmented (pick) | 7.6 / 4.0 / 8.9 | 4 / 0 | 6 / 0 | 1.4× | – | 53 / 1, 20 / 0 |
 | v13: pool, model-free RL stop rule (RL2) | – | 6 / 0 | 9 / 0 | 1.4× | – | 73 / 8, 32 / 1 |
 | v14: pool+BN16, RL hybrid (not picked) | – | 3 / 0 | 6 / 0 | 1.3× | – | 52 / 0, 22 / 0 |
+| v15: RL with 10x training episodes (pick) | – | 4 / 0 | 6 / 1 | 1.4× | – | 54 / 4, 19 / 0 |
 
 ![Every version against the ideal](solution/results_v5/figures/versions_vs_ideal.png)
 
@@ -862,6 +865,70 @@ results in `solution/results_v14/`.
 5. **v4 B gains nothing from RL**: every stop rule on B stops wrongly on other microscopes,
    because B's error is a bias its models share.
 
+## v15: RL stop rules with ten times more training episodes (post-hoc, plan written first)
+
+Planned in `solution/V15_PLAN.md` (committed with its code before any v15 run; new GPU runs,
+then CPU). Every stop rule so far was fitted and selected on 8 episodes per fold: the 4
+starter regions of each training specimen, measured by a model trained on the other one.
+v15 lets those same calibration models also measure the other training specimen's images
+from other microscopes and voltages (`evaluate_v3.py --cs-extras`, off by default), which
+adds 89–91 episodes per fold; the held-out specimen stays test-only. 35 new runs (the five
+v5 arms, seeds 0–4; B and E seeds 5–9 for the replication). 8 candidates: the pool and
+pool+BN16 × **DP** (v5's rule), **HYB** (v14), **HYBx** (HYB with its continuation values fitted
+on all episodes) and **RLx** (v13's model-free critic and continuation, fitted on all
+episodes); the model-based critic keeps its starter-only fit. Selection by the training loss
+over all 298 episodes; the pick must beat pool DP by more than 0.2. `solution/combine_v15.py`,
+results in `solution/results_v15/`.
+
+| Rule | Training loss (starter / extras) | 12 regions, 5 / 7.5 / 10 pp: accepted / wrong | Cost at 10 pp | Other microscopes, 10 / 7.5 / 5 pp |
+|---|---:|---|---:|---|
+| **v5 pool, v5 runs (kept)** | – | 3 / 0, 4 / 0, 6 / 0 | 1.42× | 46 / 0, 29 / **1**, 18 / 0 |
+| pool | 159.4 (12.0 / 147.4) | 3 / 0, 4 / 0, 4 / 0 | 1.5× | 37 / 0, 24 / 0, 14 / 0 |
+| pool + HYB | 168.2 (15.2 / 153.0) | 3 / 0, 4 / 0, 4 / 0 | 1.42× | 36 / 0, 25 / 0, 15 / 0 |
+| pool + HYBx | 169.6 (15.0 / 154.6) | 3 / 0, 4 / 0, 4 / 0 | 1.42× | 35 / 0, 24 / 0, 16 / 0 |
+| **pool + RLx (pick)** | **150.4** (11.4 / 139.0) | 4 / 0, 5 / 0, 6 / **1** | 1.42× | 54 / **4**, 35 / **2**, 19 / 0 |
+| pool+BN16 | 153.4 (10.8 / 142.6) | 3 / 0, 4 / 0, 4 / 0 | 1.58× | 37 / 0, 27 / **1**, 14 / 0 |
+| pool+BN16 + HYB | 158.6 (12.0 / 146.6) | 3 / 0, 4 / 0, 4 / 0 | 1.42× | 37 / 0, 29 / **1**, 17 / 0 |
+| pool+BN16 + HYBx | 161.2 (12.0 / 149.2) | 3 / 0, 4 / 0, 4 / 0 | 1.42× | 36 / 0, 26 / 0, 16 / 0 |
+| pool+BN16 + RLx | 154.6 (11.0 / 143.6) | 4 / 0, 5 / 0, 7 / 0 | 1.5× | 59 / **3**, 39 / **4**, 21 / **1** |
+
+| Replication (B and E seeds 5–9) | 12 regions, 5 / 7.5 / 10 pp: accepted / wrong | Cost at 10 pp | Other microscopes, 10 / 7.5 / 5 pp |
+|---|---|---:|---|
+| pool | 2 / 0, 4 / 0, 5 / 0 | 1.42× | 37 / 0, 24 / 0, 13 / 0 |
+| pool + HYB | 2 / 0, 4 / 0, 5 / 0 | 1.33× | 34 / 0, 27 / 0, 16 / 0 |
+| pool + HYBx | 2 / 0, 4 / 0, 5 / 0 | 1.33× | 32 / 0, 24 / 0, 15 / 0 |
+| pool + RLx | 4 / 0, 5 / 0, 8 / 0 | 1.5× | 56 / **4**, 41 / **2**, 25 / 0 |
+| pool+BN16 | 2 / 0, 4 / 0, 5 / 0 | 1.42× | 40 / 0, 26 / 0, 15 / 0 |
+| pool+BN16 + HYB | 2 / 0, 4 / 0, 5 / 0 | 1.33× | 38 / 0, 29 / 0, 17 / 0 |
+| pool+BN16 + HYBx | 2 / 0, 4 / 0, 5 / 0 | 1.33× | 36 / 0, 26 / 0, 16 / 0 |
+| pool+BN16 + RLx | 4 / 0, 5 / 0, 9 / **1** | 1.5× | 63 / **4**, 43 / **3**, 24 / 0 |
+
+1. **The plumbing holds.** Arm B's held-out fractions equal v4 B's exactly (largest difference
+   0.0). C, D and E retrain with drift; pool DP on the new runs accepts 3 / 4 / 4 of the 12
+   (v5's runs: 3 / 4 / 6) and makes no wrong stop anywhere, replication included. The pool's
+   safety reproduces; its 6 of 12 at 10 pp is the high end of what retraining gives.
+2. **With ten times the episodes, the training rows pick model-free RL for the first time**
+   (pool + RLx, 150.4 against the pool's 159.4). On the training episodes it accepts more (163
+   against 131 at 10 pp) for a few more wrong stops (20 against 16).
+3. **It fails the rule.** On the 12 regions it accepts AsCast_Overview_Nital at 10 pp at 51.5 %
+   against 41.1 %, and on other microscopes it stops wrongly 4 and 2 times at 10 and 7.5 pp
+   (v5 pool: 0 and 1); the replication repeats it (56 / 4, 41 / 2). **The v5 pool stays.**
+4. **More episodes halve the model-free errors but do not remove them.** v13's RL2 stopped
+   wrongly 8 and 3 times on other microscopes, RLx 4 and 2. All 12 of RLx's wrong stops there
+   (main and replication) are AsCast, as in v13. The new episodes are more images of the same
+   two training specimens; the bias of a new specimen is not in them. More specimens would
+   teach it; more images do not.
+5. **The hybrids stay safe and gain nothing.** HYB and HYBx make no wrong stop on the 12 regions
+   or in the replication but accept no more than DP; fitting the continuation on ten times the
+   episodes (HYBx) changes nothing. v14's candidate, pool+BN16 with HYB, no longer beats the
+   pool on the new runs (3 / 4 / 4 on the 12; one 7.5 pp wrong stop on other microscopes, 37 / 0,
+   29 / 1, 17 / 0): its v14 result was partly luck of the runs, which supports not adopting it.
+6. Four of the 35 runs (C seeds 1 and 4, D seeds 0 and 3) hit the 70-minute limit while all
+   35 ran at once; they were rerun unchanged (35 minutes each). A preliminary analysis of the
+   21 finished models (`--drop`, added after the timeouts; `results_v15/prelim21/`) gave the
+   same pick and the same failure (pool + RLx: 5 / 0, 5 / 0, 6 / 0 on the 12; 51 / 4, 31 / 2,
+   22 / 0 on other microscopes).
+
 ## Honesty notes
 
 - v1 is the pre-registered method; its result is negative and is reported unchanged.
@@ -931,6 +998,10 @@ results in `solution/results_v14/`.
   committed before any v14 number, and the pool, the v12 sets and v4 B reproduced their
   earlier numbers. With 16 candidates, a candidate passing every test (pool+BN16 with HYB) is
   weaker evidence than one pass would be with a single candidate; it is reported, not used.
+- v15 is post-hoc and uses 35 new runs; the plan and code were committed before them (a
+  30-iteration smoke run only checked the new file's format), and arm B reproduced v4 B
+  exactly. Four runs timed out and were rerun unchanged; the preliminary 21-model analysis
+  (`--drop`, added after the timeouts) is kept in `results_v15/prelim21/`.
 - The DINOv2 transformer stands in for an SEM foundation model (Ahmed et al. 2026) whose
   weights are not public; its pretraining images are natural photographs, not SEM.
 - Real instrument time is not recorded in the dataset (PNG images; metadata gives
@@ -1034,6 +1105,10 @@ python combine_v13.py --out results_v13      # v13: model-free RL stop rule vs t
 python combine_v13.py --out results_v13/replication --seeds 5-9 --replication
 python combine_v14.py --out results_v14      # v14: 4 measurement sets x DP / RL / MIX / HYB (CPU)
 python combine_v14.py --out results_v14/replication --seeds 5-9 --replication
+# v15 runs (hprc/run_v15_cx.slurm): the five v5 arm commands above with --cs-extras (B also
+# --bn-adapt 16) --out results_v15/runs/v15cx_<arm>_s<seed>; seeds 0-4, B and E also 5-9
+python combine_v15.py --out results_v15      # v15: RL with 10x training episodes (CPU, about 2 min)
+python combine_v15.py --out results_v15/replication --seeds 5-9 --replication
 python pool_robustness_v5.py --runs results_v5/runs results_v4/instrument_runs --out results_v5
 POOL="results_v4/instrument_runs/inst_v4[BC]_s[0-4] results_v5/runs/v5[DEF]_s[0-4]"
 python decision_v4.py $POOL --out results_v5/pool --tag v5pool
@@ -1097,6 +1172,9 @@ account and the Python environment in them before use.
 | `solution/combine_v13.py` | v13 fitted Q-iteration stop rule and its tests (`results_v13/`) |
 | `solution/V14_PLAN.md` | v14 candidates (4 measurement sets × DP / RL / MIX / HYB), selection and adoption, written before any v14 number |
 | `solution/combine_v14.py` | v14 hybrid stop rules and their tests (`results_v14/`) |
+| `solution/V15_PLAN.md` | v15 extra training episodes (`--cs-extras`), candidates (2 measurement sets × DP / HYB / HYBx / RLx), selection and adoption, written before any v15 run |
+| `solution/combine_v15.py` | v15 stop rules on starter + extra episodes and their tests (`results_v15/`) |
+| `solution/hprc/run_v15_cx.slurm` | the five v5 arms with `--cs-extras`, seeds 0–4, B and E 5–9 |
 | `solution/pool_robustness_v5.py` | leave-one-arm-out pools (exploratory) |
 | `solution/figure_v5.py` | v5 error–cost and new-microscope figures |
 | `solution/compare_versions.py` | every version against the ideal and an oracle (`results_v5/compare/`) |

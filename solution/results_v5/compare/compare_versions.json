@@ -862,5 +862,37 @@
     0
    ]
   }
+ },
+ "v15: RL with 10x training episodes (pick)": {
+  "stop": {
+   "5": {
+    "accepted": 4,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 1.34,
+    "cost_x": 1.58
+   },
+   "7.5": {
+    "accepted": 5,
+    "wrong": 0,
+    "mae_accepted_mean_over_regions": 1.52,
+    "cost_x": 1.5
+   },
+   "10": {
+    "accepted": 6,
+    "wrong": 1,
+    "mae_accepted_mean_over_regions": 3.59,
+    "cost_x": 1.42
+   }
+  },
+  "other_microscopes": {
+   "10": [
+    54,
+    4
+   ],
+   "5": [
+    19,
+    0
+   ]
+  }
  }
 }

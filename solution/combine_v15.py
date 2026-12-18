@@ -34,10 +34,10 @@ NAMES = [m if r == "DP" else f"{m} | {r}" for m in SETS for r in RULES]
 C8.FILES = tuple(C8.FILES) + ("crossfit_extras.csv",)
 
 
-def run_dirs(seeds):
+def run_dirs(seeds, drop=()):
     d = {a: [RUNS / f"v15cx_{a}_s{s}" for s in seeds] for a in "BE"}
     d.update({a: [RUNS / f"v15cx_{a}_s{s}" for s in range(5)] for a in "CDF"})
-    return d
+    return {a: [r for r in rs if r.name.split("_", 1)[1] not in drop] for a, rs in d.items()}
 
 
 def load_cx(dirs):
@@ -130,10 +130,10 @@ def plumbing_b():
     return diff
 
 
-def build(seeds, tmp):
+def build(seeds, tmp, drop=()):
     groups = {g["region"]: g for g in json.loads(I.INDEX.read_text())["regions"]}
     dwell = I.dwell_by_file()
-    d = run_dirs(seeds)
+    d = run_dirs(seeds, drop)
     allr = [r for rs in d.values() for r in rs]
     for r in allr:
         assert (r / "summary.json").exists() and (r / "crossfit_extras.csv").exists(), r
@@ -166,10 +166,12 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--seeds", type=C6.seeds_arg, default=range(5))
     ap.add_argument("--replication", action="store_true", help="no selection (V15_PLAN.md)")
+    ap.add_argument("--drop", default="", help="runs to leave out, e.g. C_s1,D_s0 (deviation: "
+                    "4 runs hit the time limit; preliminary analysis only)")
     a = ap.parse_args()
     names = list(NAMES)
     with tempfile.TemporaryDirectory() as tmp:
-        S, groups, info = build(a.seeds, tmp)
+        S, groups, info = build(a.seeds, tmp, set(filter(None, a.drop.split(","))))
         res = dict(info, lam=C6.LAM)
         if not a.replication:
             res["plumbing_B_max_abs_diff"] = plumbing_b()
